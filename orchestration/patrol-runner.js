@@ -164,6 +164,20 @@ async function runWeeklyDigest({ host = DEFAULT_HOST, port = DEFAULT_PORT } = {}
   }
 }
 
+// Pure so it can be tested without a live server. Ollama is the single point of
+// failure (per CLAUDE.md a down Ollama takes the whole team offline), and
+// /api/ping always returns HTTP 200 even when Ollama is unreachable, so the
+// verdict must fold in ollamaOnline explicitly -- not just whether the dashboard
+// answers or ReBAC resolves.
+function computeHealthVerdict({ serverOnline = false, ollamaOnline = false, rebacAuthorized = false } = {}) {
+  return {
+    serverOnline: !!serverOnline,
+    ollamaOnline: !!ollamaOnline,
+    rebacAuthorized: !!rebacAuthorized,
+    healthy: !!(serverOnline && ollamaOnline && rebacAuthorized)
+  };
+}
+
 async function runHealthCheck({ host = DEFAULT_HOST, port = DEFAULT_PORT } = {}) {
   const timestamp = new Date().toISOString();
   let serverOnline = false;
@@ -185,14 +199,7 @@ async function runHealthCheck({ host = DEFAULT_HOST, port = DEFAULT_PORT } = {})
     rebacAuthorized = false;
   }
 
-  const healthy = serverOnline && rebacAuthorized;
-  return {
-    timestamp,
-    healthy,
-    serverOnline,
-    ollamaOnline,
-    rebacAuthorized
-  };
+  return { timestamp, ...computeHealthVerdict({ serverOnline, ollamaOnline, rebacAuthorized }) };
 }
 
 class PatrolDaemon {
@@ -377,6 +384,7 @@ if (require.main === module) {
 module.exports = {
   PatrolDaemon,
   evaluateSchedules,
+  computeHealthVerdict,
   runMantisPatrol,
   runWeeklyDigest,
   runHealthCheck,

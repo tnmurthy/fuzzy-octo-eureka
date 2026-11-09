@@ -7,6 +7,7 @@ const path = require('path');
 const {
   PatrolDaemon,
   evaluateSchedules,
+  computeHealthVerdict,
   readJsonFile,
   writeJsonFile
 } = require('./patrol-runner');
@@ -105,4 +106,15 @@ test('PatrolDaemon tracks state transitions and persists daemon metadata', () =>
 
   // Cleanup
   fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('health verdict is unhealthy when any dependency is down, incl. Ollama', () => {
+  // /api/ping returns HTTP 200 even when Ollama is unreachable, so a dashboard-
+  // only check would report healthy during an Ollama outage. Ollama is the
+  // single point of failure, so it must count.
+  assert.equal(computeHealthVerdict({ serverOnline: true, ollamaOnline: true, rebacAuthorized: true }).healthy, true);
+  assert.equal(computeHealthVerdict({ serverOnline: true, ollamaOnline: false, rebacAuthorized: true }).healthy, false);
+  assert.equal(computeHealthVerdict({ serverOnline: false, ollamaOnline: true, rebacAuthorized: true }).healthy, false);
+  assert.equal(computeHealthVerdict({ serverOnline: true, ollamaOnline: true, rebacAuthorized: false }).healthy, false);
+  assert.equal(computeHealthVerdict({}).healthy, false);
 });
