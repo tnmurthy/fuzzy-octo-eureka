@@ -3,6 +3,9 @@
 //
 //   usage    - real runs on this machine that used a specialist, weighted by
 //              recency (half-life 14 days), so habits fade.
+//   outcome  - how those runs ended. Failed or timed-out runs count for less,
+//              and a specialist's smoothed success rate nudges its final score
+//              (x0.75 .. x1.25; no finished runs = x1).
 //   context  - their memory (one signal per category) and recent real task
 //              titles. Each signal goes through the same suggester the task
 //              form uses (local embeddings shortlist + local model pick), and
@@ -18,6 +21,8 @@ const MAX_CATEGORIES = 6;
 const PER_CATEGORY = 6;
 const USAGE_WEIGHT = 0.55;
 const PICK_WEIGHTS = [1, 0.7, 0.5];
+const FAILED = new Set(['failed', 'timed_out']);
+const FAIL_WEIGHT = 0.3; // a failed run still shows interest, but is weak evidence of fit
 
 const clip = (s, n) => {
   const t = String(s || '').replace(/\s+/g, ' ').trim();
@@ -44,11 +49,20 @@ function usageScores(runs, now) {
     if (!r || !r.specialist || !isRealWork(r)) continue;
     const at = Date.parse(r.started_at);
     const age = Number.isFinite(at) ? Math.max(0, now - at) : HALF_LIFE_MS * 4;
-    const u = out[r.specialist] || (out[r.specialist] = { score: 0, count: 0 });
-    u.score += 0.5 ** (age / HALF_LIFE_MS);
+    const u = out[r.specialist] || (out[r.specialist] = { score: 0, count: 0, done: 0, failed: 0 });
+    const decay = 0.5 ** (age / HALF_LIFE_MS);
+    const failed = FAILED.has(r.status);
+    u.score += failed ? decay * FAIL_WEIGHT : decay;
     u.count += 1;
+    if (r.status === 'done') u.done += decay;
+    else if (failed) u.failed += decay;
   }
   return out;
+}
+
+/** Laplace-smoothed, recency-weighted success rate: 0.5 with no finished runs. */
+function successRate(u) {
+  return u ? (u.done + 1) / (u.done + u.failed + 2) : 0.5;
 }
 
 /** The person's context as labelled texts: memory categories, then recent task titles. */
@@ -68,7 +82,7 @@ function contextSignals({ memories = [], runs = [] }) {
   }
   const seen = new Set();
   for (const r of runs) {
-    if (!isRealWork(r)) continue;
+    if (!isRealWork(r) || FAILED.has(r.status)) continue; // a failed task should not pull in more of the same
     const title = taskTitle(r.task);
     if (title.length < 12 || seen.has(title.toLowerCase())) continue;
     seen.add(title.toLowerCase());
@@ -105,7 +119,10 @@ function rank({ items, picked, usage }) {
       if (u) reasons.push(`you used it ${u.count}×`);
       const r = reason[s.slug];
       if (r) reasons.push(r.signal.kind === 'memory' ? `fits your memory: ${r.signal.label}` : `like your task: ${clip(r.signal.label, 60)}`);
-      return { slug: s.slug, score: Math.round((USAGE_WEIGHT * useNorm + (1 - USAGE_WEIGHT) * relNorm) * 1000) / 1000, reasons, used: u ? u.count : 0 };
+      const rate = successRate(u);
+      const base = USAGE_WEIGHT * useNorm + (1 - USAGE_WEIGHT) * relNorm;
+      if (u && u.done + u.failed > 0) reasons.push(`${Math.round(rate * 100)}% of its finished runs worked`);
+      return { slug: s.slug, score: Math.round(base * (0.75 + 0.5 * rate) * 1000) / 1000, reasons, used: u ? u.count : 0 };
     })
     .sort((a, b) => b.score - a.score || b.used - a.used || a.slug.localeCompare(b.slug));
 }
@@ -156,4 +173,4 @@ function createRecommender({ specialists, suggester, readRuns, readMemories, ttl
   return { recommend, invalidate: () => { cache = { at: 0, value: null }; } };
 }
 
-module.exports = { createRecommender, rank, usageScores, contextSignals, isRealWork, taskTitle, HALF_LIFE_MS };
+module.exports = { createRecommender, rank, usageScores, successRate, contextSignals, isRealWork, taskTitle, HALF_LIFE_MS };

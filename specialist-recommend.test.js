@@ -1,7 +1,7 @@
 // node --test specialist-recommend.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createRecommender, usageScores, contextSignals, isRealWork, taskTitle, HALF_LIFE_MS } = require('./specialist-recommend');
+const { createRecommender, usageScores, successRate, contextSignals, isRealWork, taskTitle, HALF_LIFE_MS } = require('./specialist-recommend');
 
 const NOW = Date.parse('2026-11-17T12:00:00Z');
 const items = [{ slug: 'sec' }, { slug: 'ops' }, { slug: 'doc' }, { slug: 'pm' }];
@@ -74,6 +74,41 @@ test('recommendations blend usage and context, say why, never echo memory text',
   assert.equal(out.ranked[0].slug, 'ops', 'used + relevant comes first');
   assert.equal(out.ranked.at(-1).slug, 'pm');
   assert.equal(JSON.stringify(out).includes('review of the auth module'), false);
+});
+
+test('failed runs count for less and a good track record lifts the score', async () => {
+  const u = usageScores([
+    { specialist: 'ops', agent: 'claude', branch: 'agent/1', started_at: iso(0), status: 'done' },
+    { specialist: 'sec', agent: 'claude', branch: 'agent/2', started_at: iso(0), status: 'failed' },
+    { specialist: 'doc', agent: 'claude', branch: 'agent/3', started_at: iso(0), status: 'running' },
+  ], NOW);
+  assert.equal(u.ops.score, 1);
+  assert.equal(u.sec.score, 0.3);
+  assert.equal(u.doc.score, 1);
+  assert.ok(successRate(u.ops) > 0.5 && successRate(u.sec) < 0.5);
+  assert.equal(successRate(u.doc), 0.5, 'a run still in flight is not evidence');
+  assert.equal(successRate(undefined), 0.5);
+
+  // Same usage and relevance; only the outcomes differ.
+  const mk = (status) => ({ specialist: 'ops', agent: 'claude', branch: 'agent/x', started_at: iso(0), status });
+  const score = async (status) => {
+    const r = createRecommender({ specialists, suggester, now: () => NOW, readRuns: () => [mk(status)], readMemories: () => [] });
+    return (await r.recommend()).ranked.find((x) => x.slug === 'ops');
+  };
+  const good = await score('done');
+  const bad = await score('failed');
+  const none = await score('running');
+  assert.ok(good.score > none.score && none.score > bad.score);
+  assert.ok(good.reasons.includes('67% of its finished runs worked'));
+  assert.equal(none.reasons.some((x) => /finished runs/.test(x)), false);
+});
+
+test('a failed task does not become a context signal', () => {
+  const s = contextSignals({ runs: [
+    { agent: 'claude', branch: 'agent/a', status: 'failed', task: 'GitHub issue a/b#1: migrate the billing tables' },
+    { agent: 'claude', branch: 'agent/b', status: 'done', task: 'GitHub issue a/b#2: add invoice page numbers' },
+  ] });
+  assert.deepEqual(s.map((x) => x.label), ['add invoice page numbers']);
 });
 
 test('results are cached and concurrent calls share one computation', async () => {
