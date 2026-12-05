@@ -185,6 +185,30 @@ Every task submitted from the dashboard or the CLI travels the same path. It is 
 - Per-portal state files: `*.drisyon.json` (the team portal keeps the original names).
 - Gate: `team.mytestbed.tech` has a Cloudflare Access SSO app; `drisyon.mytestbed.tech` (P0.2) has none yet, so agents stay off its tunnelled path until `ACCESS_AUD` is set.
 
+## 🛡️ 2b3. Harness Coverage — The 8 Components of a Reliable Agent
+> Framing after Krish Naik's "What is Harness Engineering?": **Agent = LLM + Harness** — a better harness beats a better model. This maps the video's 8 components onto the live files in this repo (verified on this branch) and flags where the harness is still thin. Mirrors `wiki.html` `#sec-harness`.
+
+| # | Component | Status | Where in the repo (verified) |
+|---|-----------|--------|------------------------------|
+| 1 | Execution loop | STRONG | `agent-dispatch.sh`, `run-control.js`, `runs.jsonl`; `auto`→hermes + `claude-limit.js` fallback |
+| 2 | Context management | GOOD | context compaction, Headroom `:8787/v1`, on-demand skills, `portal-scope.js` |
+| 3 | Tools & skills | STRONG | skills + `specialists/catalog.json` (268), `tool_search`, MCP |
+| 4 | Sandbox / env | MIXED | hermes boxed in Docker (#46), git worktrees, `static-policy.js`, `secret-scan.js`; ^ claude/codex run on the **host**, not boxed |
+| 5 | Memory / checkpoint | GOOD | second-brain, `session_search`, `followup.js`, `milestones.json`, `recap`; ^ hermes session id only at end (no resume) |
+| 6 | Eval / feedback | GOOD | `evals/eval-runner.js` (real dispatch + hidden tests + `/api/eval/leaderboard`), `trajectory-eval.js`; ^ evals run separately, not a per-run gate |
+| 7 | Safety / security | STRONG | prompt-injection fix + `evals/injection`, FR-CHAT-07 guardrail, `rebac-engine.js`, `access-auth.js` (fails closed), audit logs |
+| 8 | Observability / cost | GOOD | `telemetry-daemon.js`, `telemetry.json`, Costs/AI ledger, `run-steps.js`, `claude-limit.js`; ^ no per-run budget; no unified trace |
+
+**~6.5 / 8 strong or good.** 3 thin (1 time-budget, 5 resume, 6 per-run gate); 1 uneven (4 sandbox).
+
+**Gaps & priority fixes (in order):**
+- **6 — Gate live runs with evals.** `evals/eval-runner.js` already runs golden tasks through the *real* dispatch + hidden tests + `/api/eval/leaderboard`; wire that score into the production dispatch / PR path so a run's quality is graded, not just "tests pass." Biggest jump.
+- **1 / 8 — Per-run time + token budget.** A daily paid-runs cap exists (`claude-limit.js`); add a per-run budget that stops + checkpoints gracefully instead of `run_timeout` killing the run.
+- **5 — Hermes checkpoint / resume.** Hermes reports its session id only at the end, so a stopped / redirected hermes run starts fresh instead of resuming. Stream the id at start so `followup.js` can `--resume`.
+- **4 — Unify sandboxing.** Box `claude` / `codex` like hermes (Docker), or document why host execution is acceptable for them.
+
+**Grounding:** every file above was verified present on this branch (audit trail in daily memory + `LESSONS.md`). Design doc for fix #1: `docs/ONLINE_EVAL_GATE.md`.
+
 ## 🏛️ 2c. Strategic Restructure Advisory: 2026 Agentic Operating Model & Decision Rights
 *(Grounded in McKinsey, BCG, Bain, and Deloitte Enterprise AI Frameworks)*
 

@@ -223,7 +223,8 @@
       <button class="filter-pill" onclick="filterSection('portals')">🔑 Portals & Access</button>
       <button class="filter-pill" onclick="filterSection('agents')">🧭 Agents & Delegation</button>
       <button class="filter-pill" onclick="filterSection('dataflow')">🔀 Data Flow Map</button>
-      <button class="filter-pill" onclick="filterSection('usage')">💬 Team Chat & Monitoring</button>
+      <button class="filter-pill" onclick="filterSection('harness')">🛡️ Harness Coverage</button>
+      <button class="filter-pill" onclick="filterSection('usage')">💬 Team Chat &amp; Monitoring</button>
       <button class="filter-pill" onclick="filterSection('business')">💼 Business & Unit Economics</button>
       <button class="filter-pill" onclick="filterSection('memory')">🧠 4-Tier Memory & Context</button>
       <button class="filter-pill" onclick="filterSection('aidev')">💻 AI Developers Playbook</button>
@@ -706,6 +707,63 @@
             <li>Runs are tagged <code>portal=team|drisyon</code>; <code>scopedReader(readAllRuns, PORTAL)</code> returns only that portal's runs.</li>
             <li>Per-portal state files: <code>*.drisyon.json</code> (the team portal keeps the original names).</li>
             <li>Gate: <code>team.mytestbed.tech</code> has a Cloudflare Access SSO app; <code>drisyon.mytestbed.tech</code> (P0.2) has none yet, so agents stay off its tunnelled path until <code>ACCESS_AUD</code> is set.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+<!-- Section: Harness Coverage — the 8 components of a reliable agent harness -->
+    <section class="wiki-card section-topic" id="sec-harness">
+      <h2><span>🛡️</span> Harness Coverage — The 8 Components of a Reliable Agent</h2>
+      <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-top: -6px; margin-bottom: 16px;">
+        Framing after Krish Naik's "What is Harness Engineering?": <strong>Agent = LLM + Harness</strong> — a better
+        harness beats a better model. This maps the video's 8 components onto the live files in this repo (verified on
+        this branch) and flags where the harness is still thin.
+      </p>
+
+      <div class="grid-2">
+        <div class="inner-panel">
+          <h3 style="color: #38bdf8; margin-top: 0;">1. Coverage Map (8 components -> your files)</h3>
+          <pre style="white-space:pre; overflow-x:auto; background:rgba(10,15,26,0.9); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:0.78rem; line-height:1.35; color:#a5d6a7;">
+   #  COMPONENT             STATUS  WHERE IN THE REPO (verified this branch)
+   1  Execution loop        STRONG  agent-dispatch.sh, run-control.js,
+                                     runs.jsonl; auto->hermes + claude-limit.js
+   2  Context management     GOOD    context compaction, Headroom :8787/v1,
+                                     on-demand skills, portal-scope.js
+   3  Tools & skills        STRONG  skills + specialists/catalog.json (268),
+                                     tool_search, MCP
+   4  Sandbox / env         MIXED   hermes boxed in Docker (#46), git worktrees,
+                                     static-policy.js, secret-scan.js
+                                     ^ claude/codex run on the HOST, not boxed
+   5  Memory / checkpoint   GOOD    second-brain, session_search, followup.js,
+                                     milestones.json, recap
+                                     ^ hermes session id only at end (no resume)
+   6  Eval / feedback       GOOD    evals/eval-runner.js (real dispatch + hidden
+                                     tests + /api/eval/leaderboard), trajectory-eval.js
+                                     ^ evals run separately, not a per-run gate
+   7  Safety / security     STRONG  prompt-injection fix + evals/injection,
+                                     FR-CHAT-07 guardrail, rebac-engine.js,
+                                     access-auth.js (fails closed), audit logs
+   8  Observability / cost  GOOD    telemetry-daemon.js, telemetry.json, Costs/AI
+                                     ledger, run-steps.js, claude-limit.js
+                                     ^ no per-run budget; no unified trace
+          </pre>
+          <p style="font-size:0.78rem;color:var(--color-text-muted);margin-top:8px;">
+            ~6.5 / 8 strong or good. 3 thin (1 time-budget, 5 resume, 6 per-run gate); 1 uneven (4 sandbox).
+          </p>
+        </div>
+        <div class="inner-panel">
+          <h3 style="color: #34d399; margin-top: 0;">2. Gaps &amp; Priority Fixes (in order)</h3>
+          <ul>
+            <li><strong>6 — Gate live runs with evals.</strong> <code>evals/eval-runner.js</code> already runs golden tasks through the <em>real</em> dispatch + hidden tests + <code>/api/eval/leaderboard</code>; wire that score into the production dispatch / PR path so a run's quality is graded, not just "tests pass." Biggest jump.</li>
+            <li><strong>1 / 8 — Per-run time + token budget.</strong> A daily paid-runs cap exists (<code>claude-limit.js</code>); add a per-run budget that stops + checkpoints gracefully instead of <code>run_timeout</code> killing the run.</li>
+            <li><strong>5 — Hermes checkpoint / resume.</strong> Hermes reports its session id only at the end, so a stopped / redirected hermes run starts fresh instead of resuming. Stream the id at start so <code>followup.js</code> can <code>--resume</code>.</li>
+            <li><strong>4 — Unify sandboxing.</strong> Box <code>claude</code> / <code>codex</code> like hermes (Docker), or document why host execution is acceptable for them.</li>
+          </ul>
+          <h3 style="color: #f59e0b; margin-top: 16px;">3. Grounding</h3>
+          <ul>
+            <li>Every file above was verified present on this branch (audit trail in daily memory + LESSONS).</li>
+            <li>Design doc for fix #1: <code>docs/ONLINE_EVAL_GATE.md</code>.</li>
           </ul>
         </div>
       </div>
