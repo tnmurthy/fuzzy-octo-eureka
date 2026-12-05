@@ -250,9 +250,9 @@ EOF
 
 run_openhands() {
   local limit="$1"
-  echo "== Dispatching to OpenHands Sandbox (:8000) for $worktree"
+  echo "== Dispatching to OpenHands Sandbox (:3000) for $worktree"
   echo "$prompt" > "$worktree/.openhands_task" 2>/dev/null || true
-  echo "Task assigned to OpenHands sandbox workspace. Canvas interface: http://127.0.0.1:8000/canvas/"
+  echo "Task assigned to OpenHands sandbox workspace. Canvas interface: http://127.0.0.1:3000/canvas/"
 }
 
 run_mantis() {

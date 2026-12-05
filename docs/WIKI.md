@@ -132,7 +132,7 @@ Every task submitted from the dashboard or the CLI travels the same path. It is 
  +----------------------------------------------------------------+
  |  DASHBOARD  (server.js, one proc per portal, PORT=8787/8788)   |
  |  read runs:  scopedReader(readAllRuns, PORTAL)  [portal-scope]  |
- |  on submit:  execFile( orchestration/agent-dispatch.sh )  L1339  |
+ |  on submit:  spawn agent-dispatch.sh L1448 / execFile L1790      |
  +----------------------------------------------------------------+
         |
         v
