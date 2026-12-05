@@ -216,16 +216,36 @@ run_agent() {
   [ -n "$stopped" ] && return 143
   case "$who" in
     claude) run_claude "$limit"; claude_fallback "$limit" "$?" ;;
-    codex)  run_timeout "$limit" codex exec -C "$worktree" -s workspace-write \
-               ${CODEX_MODEL:+-m "$CODEX_MODEL"} "$prompt" ;;
-    agy)    (cd "$worktree" && run_timeout "$limit" agy --mode plan --disable-slash-commands \
-               --print-timeout "${limit}s" --prompt="$prompt") ;;
+    codex)  run_codex "$limit" ;;
+    agy)    run_agy "$limit"; agy_fallback "$limit" "$?" ;;
     mantis) run_mantis "$limit" ;;
     openhands) run_openhands "$limit" ;;
     hermes) run_hermes "$limit" ;;
     noop)   printf '%s\n' "$prompt" ;;
     *)      echo "unknown agent: $who"; return 2 ;;
   esac
+}
+
+# codex is the local "architect", run on Ollama (CODEX_LOCAL, default ollama;
+# model CODEX_MODEL, default qwen3.8:27b). It uses a LEAN home: a clean
+# CODEX_HOME with no auth.json, no 101MB remote plugin catalog, and no remote
+# context, so its first turn stays inside the model's window. The user's
+# default ~/.codex loads a huge remote catalog that inflates the prompt to
+# ~291k tokens and overflows every local model; a clean home fixes that. The
+# interactive ~/.codex is left untouched -- point CODEX_ARCH_HOME elsewhere to
+# change the home (e.g. back to $HOME/.codex if the catalog is cleaned up).
+run_codex() {
+  local limit="$1"
+  local home="${CODEX_ARCH_HOME:-$RUNS_DIR/codex-architect}"
+  mkdir -p "$home"
+  cat > "$home/config.toml" <<EOF
+[oss]
+local_provider = "${CODEX_LOCAL:-ollama}"
+model = "${CODEX_MODEL:-qwen3.8:27b}"
+EOF
+  CODEX_HOME="$home" run_timeout "$limit" codex exec --oss \
+     --local-provider "${CODEX_LOCAL:-ollama}" \
+     -C "$worktree" -s workspace-write -m "${CODEX_MODEL:-qwen3.8:27b}" "$prompt"
 }
 
 run_openhands() {
@@ -308,6 +328,33 @@ claude_fallback() {
   fi
   echo "== claude is out of usage ($why) - the free local helper takes over"
   mv -f "$json" "$RUNS_DIR/$run_id.claude-limit.json"
+  fallback=hermes
+  export AGENT_HERMES_SANDBOX=on
+  [ "${AGENT_LEVEL:-}" = review ] && export AGENT_HERMES_MODE=readonly
+  run_hermes "$limit"
+}
+
+# agy (Antigravity / "opencode") is Google-hosted (gemini) and has no native
+# Ollama fallback, so on a non-zero exit the free local helper (hermes on
+# Ollama) takes over, mirroring claude_fallback. Opt out with
+# AGY_LIMIT_FALLBACK=off. A clean agy run (exit 0) is left untouched; a review
+# (AGENT_LEVEL=review) falls back to hermes read-only, just like claude.
+run_agy() {
+  local limit="$1"
+  (cd "$worktree" && run_timeout "$limit" agy --mode plan --disable-slash-commands \
+     --print-timeout "${limit}s" --prompt="$prompt")
+}
+
+agy_fallback() {
+  local limit="$1" rc="$2"
+  [ -n "$stopped" ] && return "$rc"
+  [ "${AGY_LIMIT_FALLBACK:-hermes}" = hermes ] || return "$rc"
+  [ -n "$local_tried" ] && return "$rc"        # auto already tried the local agent
+  [ "$rc" -eq 0 ] && return "$rc"              # clean run, nothing to recover
+  if [ -z "${HERMES:-}" ]; then
+    HERMES="$(resolve_hermes 2>/dev/null)" || { echo "== agy failed (exit $rc); no local helper to switch to"; return "$rc"; }
+  fi
+  echo "== agy hit a quota/limit (Google-hosted gemini) - the free local helper takes over"
   fallback=hermes
   export AGENT_HERMES_SANDBOX=on
   [ "${AGENT_LEVEL:-}" = review ] && export AGENT_HERMES_MODE=readonly
