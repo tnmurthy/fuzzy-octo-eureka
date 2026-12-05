@@ -100,6 +100,91 @@ Hover over any sidebar button, metric tile, agent card, or status dot in the Ope
 
 ---
 
+## 🔀 2b2. End-to-End Data Flow — How a User Query Reaches an Agent
+
+Every task submitted from the dashboard or the CLI travels the same path. It is tagged with **who asked** (`AGENT_BY`) and **which portal** (`AGENT_PORTAL` = `team` | `drisyon`), dispatched by `orchestration/agent-dispatch.sh` into an isolated git worktree, and recorded in the shared `runs.jsonl` ledger. Each dashboard then reads back *only* its own portal's runs via `portal-scope.js` — a Drisyon teammate never sees the team's work, and vice versa.
+
+### 1. The Path (Query → Agent → Run → Dashboard)
+
+```
+================= USER QUERY  ->  AGENT  ->  RUN  ->  DASHBOARD =================
+
+ [USER]  submits a task
+  carries: prompt-file (task) | AGENT_BY = who asked | AGENT_PORTAL = team|drisyon
+           AGENT_LEVEL = review|edit | agent = auto|claude|codex|agy|hermes
+        |
+        v
+ +----------------------------------------------------------------+
+ |  ENTRY   (a) Dashboard "Agent Runs" tab   (b) CLI on the box    |
+ |     team.mytestbed.tech:8787     bash agent-dispatch.sh ...     |
+ |     drisyon.mytestbed.tech:8788                                    |
+ +----------------------------------------------------------------+
+        |  public path
+        v
+ +----------------------------------------------------------------+
+ |  GATEWAY                                                        |
+ |  team.mytestbed.tech  -> Cloudflare Access SSO -> :8787         |
+ |  drisyon.mytestbed.tech -> /login (no CF Access yet, P0.2)      |
+ |  local: 127.0.0.1:8787 / :8788 (bypasses the gate)             |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  DASHBOARD  (server.js, one proc per portal, PORT=8787/8788)   |
+ |  read runs:  scopedReader(readAllRuns, PORTAL)  [portal-scope]  |
+ |  on submit:  execFile( orchestration/agent-dispatch.sh )  L1339  |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  ORCHESTRATOR  (orchestration/agent-dispatch.sh)               |
+ |  1  write START -> runs.jsonl {id, agent, by, portal, task}    |
+ |  2  git worktree add  <repo>--<branch>      (isolation)         |
+ |  3  run_timeout <limit> <agent>            (time-boxed)         |
+ |  4  non-zero exit -> fallback chain (below)                     |
+ |  5  write END   -> runs.jsonl {status, exit_code, duration_s}  |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  AGENT ROUTING  (case ~L218)                                    |
+ |  codex   -> run_codex  -> lean CODEX_HOME -> Ollama qwen3.8:27b |
+ |  agy     -> run_agy -> opencode  --fail--> agy_fallback->hermes |
+ |  claude  -> run_claude (frontier) --fail--> claude_fallback->hm |
+ |  mantis / openhands(:3000) / hermes / noop / auto               |
+ |  side: approval-mcp.js (claude approvals) | agent-handoff.js    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  MODELS  (all local, this Mac Studio)                           |
+ |  Ollama 127.0.0.1:11434 : qwen3.8:27b | gemma3:4b | qwen2.5    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  STORE  runs.jsonl (shared) | *.<portal>.json | <run-id>.log    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  READ-BACK  scopedReader filters by PORTAL:                     |
+ |  team sees team only | drisyon sees drisyon only  (isolated)   |
+ +----------------------------------------------------------------+
+```
+
+### 2. Agent Routing & Fallback Chain
+- **codex** (architect) — `run_codex` routes to **Ollama qwen3.8:27b** via a lean `CODEX_HOME` (avoids the ~291k-token prompt overflow).
+- **agy** — `run_agy` → opencode; on non-zero exit, `agy_fallback` → hermes/Ollama.
+- **claude** (frontier) — `run_claude`; on non-zero exit, `claude_fallback` → hermes/Ollama.
+- **mantis / openhands / hermes / noop / auto** — direct runners; `auto` runs local-first and escalates on test failure.
+- Side channels: `approval-mcp.js` (headless claude approvals), `agent-handoff.js` (fail → package a handoff packet for a frontier model).
+
+### 3. Portal Isolation (P0.6)
+- Runs are tagged `portal=team|drisyon`; `scopedReader(readAllRuns, PORTAL)` returns only that portal's runs.
+- Per-portal state files: `*.drisyon.json` (the team portal keeps the original names).
+- Gate: `team.mytestbed.tech` has a Cloudflare Access SSO app; `drisyon.mytestbed.tech` (P0.2) has none yet, so agents stay off its tunnelled path until `ACCESS_AUD` is set.
+
 ## 🏛️ 2c. Strategic Restructure Advisory: 2026 Agentic Operating Model & Decision Rights
 *(Grounded in McKinsey, BCG, Bain, and Deloitte Enterprise AI Frameworks)*
 

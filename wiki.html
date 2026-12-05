@@ -222,6 +222,7 @@
       <button class="filter-pill" onclick="filterSection('restructure')">🏛️ Strategic Operating Model</button>
       <button class="filter-pill" onclick="filterSection('portals')">🔑 Portals & Access</button>
       <button class="filter-pill" onclick="filterSection('agents')">🧭 Agents & Delegation</button>
+      <button class="filter-pill" onclick="filterSection('dataflow')">🔀 Data Flow Map</button>
       <button class="filter-pill" onclick="filterSection('usage')">💬 Team Chat & Monitoring</button>
       <button class="filter-pill" onclick="filterSection('business')">💼 Business & Unit Economics</button>
       <button class="filter-pill" onclick="filterSection('memory')">🧠 4-Tier Memory & Context</button>
@@ -616,7 +617,101 @@
       </div>
     </section>
 
-    <!-- Section: Business Model & Revenue Generation -->
+        <!-- Section: End-to-End Data Flow (User Query -> Agent -> Run -> Dashboard) -->
+    <section class="wiki-card section-topic" id="sec-dataflow">
+      <h2><span>🔀</span> End-to-End Data Flow — How a User Query Reaches an Agent</h2>
+      <p>Every task submitted from the dashboard or the CLI travels the same path. It is tagged with <strong>who asked</strong> (<code>AGENT_BY</code>) and <strong>which portal</strong> (<code>AGENT_PORTAL</code> = <code>team</code> | <code>drisyon</code>), dispatched by <code>orchestration/agent-dispatch.sh</code> into an isolated git worktree, and recorded in the shared <code>runs.jsonl</code> ledger. Each dashboard then reads back <em>only</em> its own portal's runs via <code>portal-scope.js</code> — a Drisyon teammate never sees the team's work, and vice versa.</p>
+
+      <div class="grid-2">
+        <div class="inner-panel">
+          <h3 style="color: #38bdf8; margin-top: 0;">1. The Path (Query -> Agent -> Run -> Dashboard)</h3>
+          <pre style="white-space:pre; overflow-x:auto; background:rgba(10,15,26,0.9); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:0.78rem; line-height:1.35; color:#a5d6a7;">
+================= USER QUERY  -&gt;  AGENT  -&gt;  RUN  -&gt;  DASHBOARD =================
+
+ [USER]  submits a task
+  carries: prompt-file (task) | AGENT_BY = who asked | AGENT_PORTAL = team|drisyon
+           AGENT_LEVEL = review|edit | agent = auto|claude|codex|agy|hermes
+        |
+        v
+ +----------------------------------------------------------------+
+ |  ENTRY   (a) Dashboard &quot;Agent Runs&quot; tab   (b) CLI on the box    |
+ |     team.mytestbed.tech:8787     bash agent-dispatch.sh ...     |
+ |     drisyon.mytestbed.tech:8788                                    |
+ +----------------------------------------------------------------+
+        |  public path
+        v
+ +----------------------------------------------------------------+
+ |  GATEWAY                                                        |
+ |  team.mytestbed.tech  -&gt; Cloudflare Access SSO -&gt; :8787         |
+ |  drisyon.mytestbed.tech -&gt; /login (no CF Access yet, P0.2)      |
+ |  local: 127.0.0.1:8787 / :8788 (bypasses the gate)             |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  DASHBOARD  (server.js, one proc per portal, PORT=8787/8788)   |
+ |  read runs:  scopedReader(readAllRuns, PORTAL)  [portal-scope]  |
+ |  on submit:  execFile( orchestration/agent-dispatch.sh )  L1339  |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  ORCHESTRATOR  (orchestration/agent-dispatch.sh)               |
+ |  1  write START -&gt; runs.jsonl {id, agent, by, portal, task}    |
+ |  2  git worktree add  &lt;repo&gt;--&lt;branch&gt;      (isolation)         |
+ |  3  run_timeout &lt;limit&gt; &lt;agent&gt;            (time-boxed)         |
+ |  4  non-zero exit -&gt; fallback chain (below)                     |
+ |  5  write END   -&gt; runs.jsonl {status, exit_code, duration_s}  |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  AGENT ROUTING  (case ~L218)                                    |
+ |  codex   -&gt; run_codex  -&gt; lean CODEX_HOME -&gt; Ollama qwen3.8:27b |
+ |  agy     -&gt; run_agy -&gt; opencode  --fail--&gt; agy_fallback-&gt;hermes |
+ |  claude  -&gt; run_claude (frontier) --fail--&gt; claude_fallback-&gt;hm |
+ |  mantis / openhands(:3000) / hermes / noop / auto               |
+ |  side: approval-mcp.js (claude approvals) | agent-handoff.js    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  MODELS  (all local, this Mac Studio)                           |
+ |  Ollama 127.0.0.1:11434 : qwen3.8:27b | gemma3:4b | qwen2.5    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  STORE  runs.jsonl (shared) | *.&lt;portal&gt;.json | &lt;run-id&gt;.log    |
+ +----------------------------------------------------------------+
+        |
+        v
+ +----------------------------------------------------------------+
+ |  READ-BACK  scopedReader filters by PORTAL:                     |
+ |  team sees team only | drisyon sees drisyon only  (isolated)   |
+ +----------------------------------------------------------------+
+          </pre>
+        </div>
+        <div class="inner-panel">
+          <h3 style="color: #34d399; margin-top: 0;">2. Agent Routing & Fallback Chain</h3>
+          <ul>
+            <li><strong>codex</strong> (architect) — <code>run_codex</code> routes to <strong>Ollama qwen3.8:27b</strong> via a lean <code>CODEX_HOME</code> (avoids the ~291k-token prompt overflow).</li>
+            <li><strong>agy</strong> — <code>run_agy</code> -> opencode; on non-zero exit, <code>agy_fallback</code> -> hermes/Ollama.</li>
+            <li><strong>claude</strong> (frontier) — <code>run_claude</code>; on non-zero exit, <code>claude_fallback</code> -> hermes/Ollama.</li>
+            <li><strong>mantis / openhands / hermes / noop / auto</strong> — direct runners; <code>auto</code> runs local-first and escalates on test failure.</li>
+            <li>Side channels: <code>approval-mcp.js</code> (headless claude approvals), <code>agent-handoff.js</code> (fail -> package a handoff packet for a frontier model).</li>
+          </ul>
+          <h3 style="color: #f59e0b; margin-top: 16px;">3. Portal Isolation (P0.6)</h3>
+          <ul>
+            <li>Runs are tagged <code>portal=team|drisyon</code>; <code>scopedReader(readAllRuns, PORTAL)</code> returns only that portal's runs.</li>
+            <li>Per-portal state files: <code>*.drisyon.json</code> (the team portal keeps the original names).</li>
+            <li>Gate: <code>team.mytestbed.tech</code> has a Cloudflare Access SSO app; <code>drisyon.mytestbed.tech</code> (P0.2) has none yet, so agents stay off its tunnelled path until <code>ACCESS_AUD</code> is set.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+<!-- Section: Business Model & Revenue Generation -->
     <section class="wiki-card section-topic" id="sec-business">
       <h2><span>💼</span> Agency Business Model & Unit Economics</h2>
       <p>Drisyon AI operates on an <strong>asymmetric margin model</strong>: by executing code generation, refactoring, and test sweeps locally on the <strong>Apple Silicon M5 Max Metal GPU</strong>, delivery cost is virtually zero, generating <strong>85–95% gross profit margins</strong> on software deliverables.</p>
