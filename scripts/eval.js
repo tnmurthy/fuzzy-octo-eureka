@@ -9,6 +9,7 @@
 // Flags: --agent <name> (default hermes)  --task <id>[,<id>] (repeatable)
 //        --allow-paid  --keep (keep temp repos of passed tasks too)
 //        --no-record (do not save to the ledger)  --json
+//        --min-pass <n|ratio>  gate on >=n tasks passing (ratio 0..1 or count), not all
 //
 // Paid agents (dispatch-cap.js PAID_AGENTS) need --allow-paid and still obey
 // the daily paid-run cap: today's paid runs in the dashboard's run log plus
@@ -23,7 +24,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 function parseArgs(argv) {
-  const o = { agent: 'hermes', tasks: [], allowPaid: false, keep: false, record: true, json: false, list: false };
+  const o = { agent: 'hermes', tasks: [], allowPaid: false, keep: false, record: true, json: false, list: false, minPass: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--agent') o.agent = argv[++i];
@@ -33,10 +34,42 @@ function parseArgs(argv) {
     else if (a === '--no-record') o.record = false;
     else if (a === '--json') o.json = true;
     else if (a === '--list') o.list = true;
+    else if (a === '--min-pass') o.minPass = parseMinPass(argv[++i]);
     else throw new Error(`unknown flag: ${a}`);
   }
   if (!/^[a-z]+$/.test(o.agent || '')) throw new Error('--agent needs a name');
   return o;
+}
+
+/**
+ * --min-pass value: a ratio "0.8" (0<r<=1) or a count "11". A dot makes it a
+ * ratio; otherwise a non-negative integer count.
+ */
+function parseMinPass(val) {
+  const s = String(val);
+  if (s.includes('.')) {
+    const r = Number(s);
+    if (!(r > 0 && r <= 1)) throw new Error(`--min-pass ratio must be 0..1: ${val}`);
+    return { kind: 'ratio', value: r };
+  }
+  const n = Number(s);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`--min-pass count must be a non-negative integer: ${val}`);
+  return { kind: 'count', value: n };
+}
+
+/**
+ * Exit code for the gate. No --min-pass -> today's behaviour: every task must
+ * pass. With --min-pass -> pass when enough tasks pass (ratio of total, or a
+ * count), so a flaky task need not fail the whole run.
+ */
+function gateExitCode(summary, minPass) {
+  const passed = summary.passed || 0;
+  const total = summary.total || 0;
+  if (!minPass) return total > 0 && passed === total ? 0 : 1;
+  const ok = minPass.kind === 'ratio'
+    ? total > 0 && passed / total >= minPass.value
+    : passed >= minPass.value;
+  return ok ? 0 : 1;
 }
 
 /** Picks tasks by id; unknown ids are an error, none = all. */
@@ -141,11 +174,11 @@ async function main() {
   };
   if (o.json) process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
   else console.log(`\n${o.agent}: ${passed}/${results.length} passed, $${summary.costUsd} spent${summary.skipped ? `, ${summary.skipped} not run` : ''}`);
-  return passed === tasks.length ? 0 : 1;
+  return gateExitCode(summary, o.minPass);
 }
 
 if (require.main === module) {
   main().then((code) => process.exit(code), (err) => { console.error(err.message); process.exit(2); });
 }
 
-module.exports = { parseArgs, selectTasks, makePaidGuard, formatRow };
+module.exports = { parseArgs, selectTasks, makePaidGuard, gateExitCode, parseMinPass, formatRow };

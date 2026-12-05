@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 const { loadGoldenTasks, validateTask } = require('./golden-tasks');
 const runner = require('./eval-runner');
 const { getStandardChallenges } = require('../eval-harness');
-const { parseArgs, selectTasks, makePaidGuard } = require('../scripts/eval');
+const { parseArgs, selectTasks, makePaidGuard, gateExitCode, parseMinPass } = require('../scripts/eval');
 const { checkDispatchCap, PAID_AGENTS } = require('../dispatch-cap');
 
 const TASKS = loadGoldenTasks();
@@ -158,7 +158,7 @@ echo '{"type":"result","subtype":"success","result":"done","is_error":false,"tot
 
 test('scripts/eval.js: flags and task selection', () => {
   assert.deepEqual(parseArgs(['--agent', 'claude', '--task', 'a,b', '--task', 'c', '--allow-paid', '--no-record']), {
-    agent: 'claude', tasks: ['a', 'b', 'c'], allowPaid: true, keep: false, record: false, json: false, list: false,
+    agent: 'claude', tasks: ['a', 'b', 'c'], allowPaid: true, keep: false, record: false, json: false, list: false, minPass: undefined,
   });
   assert.throws(() => parseArgs(['--agent', '../x']), /--agent/);
   assert.throws(() => parseArgs(['--rm']), /unknown flag/);
@@ -176,6 +176,29 @@ test('scripts/eval.js: paid agents need --allow-paid and respect the daily cap',
   assert.match(makePaidGuard({ ...deps, agent: 'claude', allowPaid: false, cap: 20 })().error, /--allow-paid/);
   assert.equal(makePaidGuard({ ...deps, agent: 'claude', allowPaid: true, cap: 3 })().ok, true);
   assert.match(makePaidGuard({ ...deps, agent: 'claude', allowPaid: true, cap: 2 })().error, /Daily cap reached/);
+});
+
+test('scripts/eval.js: --min-pass gates on a threshold, not on all tasks', () => {
+  // default (no --min-pass): today's behaviour, every task must pass
+  assert.equal(gateExitCode({ passed: 3, total: 3 }), 0);
+  assert.equal(gateExitCode({ passed: 2, total: 3 }), 1);
+  assert.equal(gateExitCode({ passed: 0, total: 0 }), 1);
+  // ratio: pass when >= the ratio of tasks pass
+  const ratio = parseMinPass('0.6');
+  assert.deepEqual(ratio, { kind: 'ratio', value: 0.6 });
+  assert.equal(gateExitCode({ passed: 2, total: 3 }, ratio), 0); // 0.667 >= 0.6
+  assert.equal(gateExitCode({ passed: 1, total: 3 }, ratio), 1); // 0.333 < 0.6
+  // count: pass when >= N tasks pass
+  const count = parseMinPass('2');
+  assert.deepEqual(count, { kind: 'count', value: 2 });
+  assert.equal(gateExitCode({ passed: 2, total: 3 }, count), 0);
+  assert.equal(gateExitCode({ passed: 1, total: 3 }, count), 1);
+  // a dot makes it a ratio; otherwise a non-negative integer count
+  assert.throws(() => parseMinPass('1.5'), /ratio/);
+  assert.throws(() => parseMinPass('-2'), /non-negative integer/);
+  // parsed into the options object
+  assert.deepEqual(parseArgs(['--min-pass', '0.9']).minPass, { kind: 'ratio', value: 0.9 });
+  assert.deepEqual(parseArgs(['--min-pass', '4']).minPass, { kind: 'count', value: 4 });
 });
 
 test('model preflight: answers, stuck, unreachable, model from config', async () => {
