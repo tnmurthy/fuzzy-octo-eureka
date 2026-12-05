@@ -157,10 +157,14 @@
 
     function applyPersonaModelBadges(model) {
       if (!model) return;
-      const infraBadge = document.getElementById('id-badge-infra');
-      const docBadge = document.getElementById('id-badge-doc');
-      if (infraBadge) infraBadge.innerText = model;
-      if (docBadge) docBadge.innerText = model;
+      // Every department-lead badge reflects the live persona model, so the
+      // Spawning Topology never shows a stale model name (the static text in
+      // index.html is only a pre-load placeholder).
+      const badgeIds = ['id-badge-tech', 'id-badge-qa', 'id-badge-sec', 'id-badge-infra', 'id-badge-doc'];
+      for (const id of badgeIds) {
+        const el = document.getElementById(id);
+        if (el) el.innerText = model;
+      }
     }
 
     // ---------------------------------------------------------------------------
