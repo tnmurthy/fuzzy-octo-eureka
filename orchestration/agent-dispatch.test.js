@@ -569,3 +569,44 @@ test('db-lock.sh: runs the command, releases, breaks a dead holder', () => {
   assert.equal(broke.status, 0);
   assert.match(broke.stderr, /breaking db\.lock held \d+s by: 999999 agent=gone/);
 });
+
+test('loop-guard: aborts a repeated failing local loop and auto escalates to claude', () => {
+  const t = setup({ withTests: true });
+  fs.writeFileSync(path.join(t.bin, 'hermes-stub'), `#!/usr/bin/env bash
+echo '{"type":"system","subtype":"init","model":"gemma4"}'
+echo '{"type":"tool_use","id":"1","name":"terminal","input":{"command":"npm test"}}'
+echo '{"type":"tool_result","tool_use_id":"1","is_error":true,"output":"test failed"}'
+echo '{"type":"tool_use","id":"2","name":"terminal","input":{"command":"npm test"}}'
+echo '{"type":"tool_result","tool_use_id":"2","is_error":true,"output":"test failed"}'
+echo '{"type":"tool_use","id":"3","name":"terminal","input":{"command":"npm test"}}'
+echo '{"type":"tool_result","tool_use_id":"3","is_error":true,"output":"test failed"}'
+echo '{"type":"result","session_id":"local-loop","exit_code":0,"text":"done"}'
+`, { mode: 0o755 });
+  const r = dispatch(t, 'loop');
+  assert.equal(r.res.status, 0, r.log);
+  assert.equal(r.end.escalated, true);
+  assert.equal(r.claudeRan, true);
+  assert.match(r.log, /🛑 Loop guard tripped:/);
+  assert.match(r.log, /loop-guard: aborted run due to repeated failure loop/);
+});
+
+test('eval-gate: records eval_score, trajectory_ok, gate_verdict and .eval.json on finished runs', () => {
+  const t = setup({ withTests: false });
+  fs.writeFileSync(path.join(t.bin, 'claude'), `#!/usr/bin/env bash
+echo claude > fixed; git add -A; git -c user.email=t@t -c user.name=t commit -qm claude
+echo '{"type":"system","subtype":"init","model":"claude-sonnet-test"}'
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"e1","name":"Edit","input":{"file_path":"fixed","new_string":"ok"}}]}}'
+echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"e1","is_error":false,"content":"ok"}]}}'
+echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"npm test"}}]}}'
+echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":false,"content":"ok"}]}}'
+echo '{"type":"result","subtype":"success","result":"done","is_error":false,"total_cost_usd":0.01,"duration_ms":500,"num_turns":2}'
+`, { mode: 0o755 });
+  const r = dispatch(t, 'fix');
+  assert.equal(r.res.status, 0, r.log);
+  assert.equal(typeof r.end.eval_score, 'number');
+  assert.equal(r.end.trajectory_ok, true);
+  assert.deepEqual(r.end.trajectory_flags, []);
+  assert.ok(['PASSED', 'PASSED_WITH_WARNINGS'].includes(r.end.gate_verdict));
+  const saved = JSON.parse(fs.readFileSync(path.join(t.runs, 'run-1.eval.json'), 'utf8'));
+  assert.equal(saved.eval_score, r.end.eval_score);
+});

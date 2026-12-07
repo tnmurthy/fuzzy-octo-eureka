@@ -295,12 +295,20 @@ run_claude() {
       "APPROVAL_TIMEOUT_MS=${APPROVAL_TIMEOUT_MS:-600000}")
     asks=(--mcp-config "$mcp_cfg" --permission-prompt-tool mcp__arunachala_approvals__approve)
   fi
+  local loop_abort=1 ps rc_log
+  [ "${AGENT_LOOP_GUARD:-on}" = off ] && loop_abort=0
   (cd "$worktree" && run_timeout "$limit" claude -p "$prompt" --permission-mode "$CLAUDE_PERMISSION_MODE" \
      --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DENIED_TOOLS" \
      --model "$CLAUDE_MODEL" --max-turns "$CLAUDE_MAX_TURNS" --output-format stream-json --verbose "${lean[@]}" \
      ${resume[@]+"${resume[@]}"} ${asks[@]+"${asks[@]}"}) \
-    | node "$(native "$HERE/stream-log.js")" "$(native "$json")"
-  rc=${PIPESTATUS[0]}
+    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" node "$(native "$HERE/stream-log.js")" "$(native "$json")"
+  ps=("${PIPESTATUS[@]}")
+  rc="${ps[0]:-1}"
+  rc_log="${ps[1]:-0}"
+  if [ "$rc_log" -eq 42 ]; then
+    echo "== loop-guard: aborted run due to repeated failure loop"
+    rc=42
+  fi
   rm -f "$mcp_cfg"
   echo "== result"
   node "$(native "$HERE/claude-usage.mjs")" "$(native "$json")" "$(native "$AI_CALLS_FILE")" "$run_id"
@@ -495,10 +503,18 @@ run_hermes_unlocked() {
     run_prompt="$prompt"$'\n\n'"Sandbox: you work inside a container. The repository is at /workspace (that is the directory named above). git is not available there: do not run git and do not try to commit. When you finish, your file changes are committed for you."
     echo "== sandbox: hermes in Docker, workspace only, tools ${HERMES_TOOLSETS:-terminal,file,todo}"
   fi
+  local loop_abort=1 ps rc_log
+  [ "${AGENT_LOOP_GUARD:-on}" = off ] && loop_abort=0
   (cd "$worktree" && run_timeout "$limit" "$HERMES" chat -q "$run_prompt" --oneshot --format stream-json --in "$worktree" \
       ${model[@]+"${model[@]}"} ${boxed[@]+"${boxed[@]}"} ${resume[@]+"${resume[@]}"} < /dev/null 2>&1) \
-    | node "$(native "$HERE/stream-log.js")" "$(native "$json")" hermes
-  rc=${PIPESTATUS[0]}
+    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" node "$(native "$HERE/stream-log.js")" "$(native "$json")" hermes
+  ps=("${PIPESTATUS[@]}")
+  rc="${ps[0]:-1}"
+  rc_log="${ps[1]:-0}"
+  if [ "$rc_log" -eq 42 ]; then
+    echo "== loop-guard: aborted run due to repeated failure loop"
+    rc=42
+  fi
   if hermes_readonly; then discard_sandbox_changes "$gitfile"
   elif hermes_sandbox_on && [ -n "$gitfile" ]; then commit_sandbox_changes "$gitfile"; fi
   echo "== result"
@@ -636,10 +652,23 @@ status=done
 [ -n "$stopped" ] && status=stopped
 rm -f "$pidfile"
 
+eval_args=()
+if [ "${AGENT_EVAL_GATE:-on}" != off ] && [ -f "$HERE/eval-gate.js" ]; then
+  eval_json="$(node "$(native "$HERE/eval-gate.js")" --log "$(native "$log")" --worktree "$(native "$worktree")" \
+    --base "$base" --exit "$exit_code" --status "$status" --agent "$agent" \
+    --out "$(native "$RUNS_DIR/$run_id.eval.json")" 2>/dev/null || true)"
+  if [ -n "$eval_json" ]; then
+    while IFS= read -r kv; do [ -n "$kv" ] && eval_args+=("$kv"); done < <(
+      node -e 'const d = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log("eval_score:=" + d.eval_score); console.log("trajectory_ok:=" + d.trajectory_ok); console.log("gate_verdict=" + d.gate_verdict); console.log("trajectory_flags:=" + JSON.stringify(d.trajectory_flags || []));' <<< "$eval_json" 2>/dev/null || true
+    )
+  fi
+fi
+
 node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" status="$status" \
   exit_code:="$exit_code" duration_s:="$(( $(date +%s) - started ))" \
   commits_ahead:="$commits" head="$(git -C "$(native "$worktree")" rev-parse --short HEAD)" \
-  finished_at="$(iso_date)" ${escalated:+escalated:="$escalated"} ${fallback:+fallback="$fallback"}
+  finished_at="$(iso_date)" ${escalated:+escalated:="$escalated"} ${fallback:+fallback="$fallback"} \
+  ${eval_args[@]+"${eval_args[@]}"}
 
 echo "$run_id $status (exit $exit_code) log: $log"
 exit "$exit_code"

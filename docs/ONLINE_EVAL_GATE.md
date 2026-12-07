@@ -1,7 +1,7 @@
 # Online Eval Gate — Scoring Live Runs (Harness Fix #1)
 
 > Priority 1 of the 4 harness gaps flagged in `wiki.html #sec-harness` / `docs/WIKI.md §2b3`.
-> Status: DESIGN. Not yet implemented.
+> Status: Phase A IMPLEMENTED (`orchestration/eval-gate.js` + `agent-dispatch.sh` + `/agents/ops`). Phase B–C remain DESIGN.
 
 ## 1. Why
 
@@ -65,7 +65,7 @@ dashboard shows alongside exit status and that can block a PR merge.
   the agent finishes (already true in eval-runner) so the agent can't see hidden tests.
 
 ## 6. Definition of done
-- [ ] Phase A live on one portal; `eval_score` visible on a real run row.
+- [x] Phase A live in `agent-dispatch.sh` (`orchestration/eval-gate.js`); `eval_score`, `trajectory_ok`, `gate_verdict`, and `trajectory_flags` recorded to `runs.jsonl` and surfaced on `/agents/ops`.
 - [ ] Phase B threshold + approval routing wired for `edit`-level on one portal.
 - [ ] One golden task wired as a regression gate on the main branch (CI-style).
 

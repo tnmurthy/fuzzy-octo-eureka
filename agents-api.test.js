@@ -693,3 +693,18 @@ test('draft: undo or discard the request\'s latest draft; owner or admin; never 
   assert.deepEqual(calls, [['undo', 'c1'], ['discard', 'c1']]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('overview surfaces online eval_score, trajectory_ok, gate_verdict and trajectory_flags on recent runs', async () => {
+  const runs = [
+    {
+      id: 'r1', agent: 'claude', status: 'done', duration_s: 12, task: 'Fix bug',
+      eval_score: 70, trajectory_ok: false, gate_verdict: 'REJECTED', trajectory_flags: ['unverified-edit'],
+    },
+  ];
+  const { api } = setup({ runs });
+  const o = await api.overview();
+  assert.equal(o.recent[0].eval_score, 70);
+  assert.equal(o.recent[0].trajectory_ok, false);
+  assert.equal(o.recent[0].gate_verdict, 'REJECTED');
+  assert.deepEqual(o.recent[0].trajectory_flags, ['unverified-edit']);
+});

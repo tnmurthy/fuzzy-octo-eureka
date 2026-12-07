@@ -126,6 +126,10 @@ const slimRun = (r, active) => ({
   kind: r.kind || null,
   helper: r.helper || null,
   fallback: r.fallback || null,
+  ...(Number.isFinite(r.eval_score) ? { eval_score: r.eval_score } : {}),
+  ...(typeof r.trajectory_ok === 'boolean' ? { trajectory_ok: r.trajectory_ok } : {}),
+  ...(r.gate_verdict ? { gate_verdict: r.gate_verdict } : {}),
+  ...(Array.isArray(r.trajectory_flags) && r.trajectory_flags.length ? { trajectory_flags: r.trajectory_flags } : {}),
 });
 
 /**

@@ -90,3 +90,55 @@ test('the script joins hermes text and saves the normalised result (end to end)'
   const saved = JSON.parse(fsx.readFileSync(out, 'utf8'));
   assert.deepEqual([saved.session_id, saved.result], ['local-0123456789abcdef', 'QUESTION: which?']);
 });
+
+test('createStreamLoopTracker trips on repeated identical tool failures and resets on success', () => {
+  const { createStreamLoopTracker } = require('./stream-log');
+  const tracker = createStreamLoopTracker({ maxRepeatedFailures: 3, runId: 't1' });
+  const failCall = (id) => {
+    assert.equal(tracker.observe({ type: 'tool_use', id, name: 'terminal', input: { command: 'npm test' } }, NOW).tripped, false);
+  };
+  failCall('1');
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: '1', is_error: true, output: 'fail 1' }, NOW).tripped, false);
+  failCall('2');
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: '2', is_error: true, output: 'fail 2' }, NOW).tripped, false);
+  // A passing tool result clears the consecutive-failure streak
+  failCall('ok');
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 'ok', is_error: false, output: 'pass' }, NOW).tripped, false);
+
+  for (const id of ['a', 'b']) {
+    failCall(id);
+    assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: id, is_error: true, output: 'boom' }, NOW).tripped, false);
+  }
+  failCall('c');
+  const hit = tracker.observe({ type: 'tool_result', tool_use_id: 'c', is_error: true, output: 'boom' }, NOW);
+  assert.equal(hit.tripped, true);
+  assert.match(hit.line, /🛑 Loop guard tripped: Infinite Agentic Loop detected/);
+});
+
+test('stream-log CLI aborts with exit 42 on repeated loop when LOOP_GUARD_ABORT=1', () => {
+  const { spawnSync } = require('child_process');
+  const fsx = require('fs');
+  const osx = require('os');
+  const pathx = require('path');
+  const out = pathx.join(fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'slog-loop-')), 'r.json');
+  const input = [
+    { type: 'system', subtype: 'init', session_id: 'sess-123', model: 'claude-sonnet-x' },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'npm test' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u1', is_error: true, content: 'fail' }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'u2', name: 'Bash', input: { command: 'npm test' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u2', is_error: true, content: 'fail' }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'u3', name: 'Bash', input: { command: 'npm test' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u3', is_error: true, content: 'fail' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n');
+  const r = spawnSync(process.execPath, [pathx.join(__dirname, 'stream-log.js'), out, 'claude'], {
+    input,
+    encoding: 'utf8',
+    env: { ...process.env, LOOP_GUARD_ABORT: '1' },
+  });
+  assert.equal(r.status, 42);
+  assert.match(r.stdout, /🛑 Loop guard tripped:/);
+  const saved = JSON.parse(fsx.readFileSync(out, 'utf8'));
+  assert.equal(saved.loop_tripped, true);
+  assert.equal(saved.is_error, true);
+  assert.equal(saved.session_id, 'sess-123');
+});

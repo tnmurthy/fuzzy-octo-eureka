@@ -798,6 +798,17 @@
       return;
     }
 
+    const evalBadge = (r, compact = false) => {
+      if (!Number.isFinite(r.eval_score)) return null;
+      const tone = r.eval_score >= 80 ? 'var(--status-green)' : r.eval_score >= 60 ? '#fbbf24' : '#f87171';
+      const flagsNote = Array.isArray(r.trajectory_flags) && r.trajectory_flags.length ? ` · ⚠ ${r.trajectory_flags.join(', ')}` : '';
+      return el('span', {
+        className: compact ? 'muted' : 'tag',
+        style: compact ? `display:block; font-size:0.72rem; color:${tone};` : `border-color:${tone}; color:${tone};`,
+        title: r.gate_verdict ? `Online Eval Gate: ${r.gate_verdict}${flagsNote}` : flagsNote,
+      }, `Eval ${r.eval_score}/100${compact ? '' : flagsNote}`);
+    };
+
     for (const r of runs) {
       const isDone = r.status === 'done';
       const isFailed = r.status === 'failed';
@@ -822,6 +833,8 @@
         const metaRow = el('div', { className: 'thread-meta' });
         if (r.parent) metaRow.append(el('span', { className: 'tag git' }, `↳ Follow-up of ${r.parent.slice(-6)}`));
         if (r.commits_ahead) metaRow.append(el('span', { className: 'tag gh' }, `+${r.commits_ahead} updates made`));
+        const eb = evalBadge(r);
+        if (eb) metaRow.append(eb);
         const ln = linkNode(r.link);
         if (ln) metaRow.append(ln);
 
@@ -892,7 +905,7 @@
         const taskCell = el('td', { className: 'task', title: r.task },
           r.parent ? el('span', { className: 'muted', textContent: `↳ follow-up of ${r.parent.slice(-6)} · ` }) : null, r.task);
         const tr = el('tr', {},
-          el('td', { className: stClass, textContent: r.status }),
+          el('td', { className: stClass }, stLabel, evalBadge(r, true)),
           el('td', { textContent: agentLabel(r) }),
           el('td', { className: 'mono', textContent: Number.isFinite(r.duration_s) ? ago(r.duration_s * 1000) : '-' }),
           el('td', { textContent: r.commits_ahead ? String(r.commits_ahead) : '-' }),
