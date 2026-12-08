@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const ReBACEngine = require('./rebac-engine');
+const { resolveOpenclawBin } = require('./orchestration/openclaw-bin');
 
 // Per-person settings (paths, name) live in .env next to this file, so each
 // teammate runs the same code with their own values. See .env.example.
@@ -231,11 +232,11 @@ const CLOUD_PROVIDERS = new Set(['google', 'openai', 'anthropic']);
 // system profile, so the install script writes OPERATOR_HOME into .env.
 const OPENCLAW_HOME = process.env.OPERATOR_HOME || require('os').homedir();
 const OPERATOR_NAME = process.env.OPERATOR_NAME || 'Operator';
-const OPENCLAW_BIN =
-  process.env.OPENCLAW_BIN ||
-  (process.platform === 'win32'
-    ? path.join(OPENCLAW_HOME, 'AppData', 'Roaming', 'npm', 'openclaw.cmd')
-    : 'openclaw');
+// Resolve an absolute openclaw path so the poller does NOT depend on the
+// process's PATH — a service/pm2 daemon inherits a PATH that omits the user's
+// npm/nvm global bin, so a bare 'openclaw' silently fails and the tile goes
+// stale. resolveOpenclawBin probes the global-bin dirs and falls back to PATH.
+const OPENCLAW_BIN = resolveOpenclawBin({ home: OPENCLAW_HOME });
 // LocalSystem's own $HOME/$USERPROFILE isn't the operator's profile, so point the
 // CLI at the real config/state explicitly rather than letting it resolve
 // (and silently operate on) the wrong home directory.
