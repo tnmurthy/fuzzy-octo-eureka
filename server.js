@@ -549,6 +549,15 @@ async function pollOpenclawStatus() {
     fs.writeFile(OPENCLAW_CACHE_FILE, JSON.stringify(openclawCache), () => {});
   } catch (err) {
     openclawCache = { ...openclawCache, ok: false, error: err.message, erroredAt: Date.now() };
+    // Surface poll failures instead of swallowing them: a silently-failing
+    // poll leaves the tile stale with no trace, which is what masked the
+    // bare-bin resolution bug.
+    console.error('[openclaw poll] failed:', err.message);
+    try {
+      fs.writeFile(OPENCLAW_CACHE_FILE, JSON.stringify(openclawCache), () => {});
+    } catch (_) {
+      /* best-effort */
+    }
   } finally {
     openclawPollInFlight = false;
   }
