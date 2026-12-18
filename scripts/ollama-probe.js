@@ -9,7 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { probeLocalModel, hermesModel } = require('../evals/model-preflight');
+const { probeLocalModel, hermesModel, hermesBaseUrl } = require('../evals/model-preflight');
 
 /**
  * @param {{ probe: (model: string) => Promise<{ok: boolean, ms: number, error?: string}>,
@@ -30,6 +30,7 @@ if (require.main === module) {
     probe: (model) =>
       probeLocalModel({
         model,
+        baseUrl: hermesBaseUrl(),
         host: process.env.OLLAMA_HOST || '127.0.0.1',
         port: Number(process.env.OLLAMA_PORT) || 11434,
         timeoutMs: Number(process.env.OLLAMA_PROBE_MS) || 30000,

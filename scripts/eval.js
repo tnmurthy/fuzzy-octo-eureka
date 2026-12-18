@@ -135,9 +135,10 @@ async function main() {
   // Local agents: refuse to start on a wedged model (its stalls would be
   // recorded as agent failures). EVAL_PREFLIGHT=off skips it.
   if (['hermes', 'auto'].includes(o.agent) && process.env.EVAL_PREFLIGHT !== 'off') {
-    const { probeLocalModel, hermesModel } = require('../evals/model-preflight');
+    const { probeLocalModel, hermesModel, hermesBaseUrl } = require('../evals/model-preflight');
     const probe = await probeLocalModel({
       model: hermesModel(),
+      baseUrl: hermesBaseUrl(),
       host: process.env.OLLAMA_HOST || '127.0.0.1',
       port: Number(process.env.OLLAMA_PORT) || 11434,
       timeoutMs: Number(process.env.EVAL_PREFLIGHT_MS) || 30000,

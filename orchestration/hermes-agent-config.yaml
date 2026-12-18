@@ -14,8 +14,8 @@
 # - No usage metrics leave the machine; no self-update checks.
 model:
   provider: custom
-  base_url: http://127.0.0.1:11434/v1
-  default: gemma4:12b
+  base_url: http://127.0.0.1:8001/v1
+  default: Qwen4-35B-A3B-4bit
 terminal:
   backend: docker
   # Python + Node only (Hermes's legacy default). The current default,
