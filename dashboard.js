@@ -2174,8 +2174,119 @@
     window.loadChatRepos = loadChatRepos;
 
     // ---------------------------------------------------------------------------
+    // Remote Admin Freefall Bridge Controls (/api/freefall/*)
+    // ---------------------------------------------------------------------------
+    function setFreefallOutput(text) {
+      const out = document.getElementById('id-freefall-output');
+      if (out) out.textContent = text || '';
+    }
+
+    async function initFreefallControls() {
+      const box = document.getElementById('id-freefall-controls');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/freefall/status');
+        const data = await res.json();
+        if (!data || !data.admin) return;
+        box.style.display = 'block';
+        if (data.error) {
+          setFreefallOutput(data.error);
+        } else if (Array.isArray(data.tasks) && data.tasks.length > 0) {
+          const last = data.tasks[data.tasks.length - 1];
+          setFreefallOutput(`Last task #${last.task_id}: ${last.title || ''} [${last.outcome || last.state || 'unknown'}]`);
+        }
+      } catch (_) {}
+    }
+
+    async function freefallObserve() {
+      setFreefallOutput('Capturing current Mac screen frame...');
+      try {
+        const res = await fetch('/api/freefall/observe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          setFreefallOutput(`Error: ${data.error || 'observe failed'}`);
+          return;
+        }
+        const img = document.getElementById('id-freefall-preview');
+        if (img && typeof data.jpegDataUrl === 'string' && data.jpegDataUrl.startsWith('data:image/jpeg;base64,')) {
+          img.src = data.jpegDataUrl;
+          img.style.display = 'block';
+        }
+        setFreefallOutput(`Frame #${data.seq ?? '-'} | mode=${data.mode || '-'} | label=${data.label || '-'}`);
+      } catch (err) {
+        setFreefallOutput(`Observe failed: ${err.message}`);
+      }
+    }
+
+    async function pollFreefallTask(taskId) {
+      for (let i = 0; i < 30; i += 1) {
+        await new Promise((r) => setTimeout(r, 1000));
+        try {
+          const res = await fetch(`/api/freefall/task?id=${encodeURIComponent(taskId)}`);
+          const data = await res.json();
+          if (!data.ok || !data.task) continue;
+          const t = data.task;
+          const notes = Array.isArray(t.notes) && t.notes.length ? `\n${t.notes.slice(-3).join('\n')}` : '';
+          setFreefallOutput(`Task #${t.task_id} [${t.outcome || t.state || 'running'}]${notes}`);
+          if (t.outcome || (t.state && t.state !== 'running' && t.state !== 'queued')) return;
+        } catch (_) {}
+      }
+    }
+
+    async function freefallRunTask() {
+      const input = document.getElementById('id-freefall-prompt');
+      const modeEl = document.getElementById('id-freefall-mode');
+      const text = input ? input.value.trim() : '';
+      const mode = modeEl ? modeEl.value : 'dry-run';
+      if (!text) {
+        setFreefallOutput('Enter a prompt for Freefall first.');
+        return;
+      }
+      setFreefallOutput(`Submitting (${mode})...`);
+      try {
+        const res = await fetch('/api/freefall/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, mode }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          setFreefallOutput(`Error: ${data.error || 'run failed'}`);
+          return;
+        }
+        setFreefallOutput(`Task #${data.task_id} started (${data.mode}, ${data.provider || 'default'})...`);
+        if (data.task_id) pollFreefallTask(data.task_id);
+      } catch (err) {
+        setFreefallOutput(`Run failed: ${err.message}`);
+      }
+    }
+
+    async function freefallStopTask() {
+      try {
+        const res = await fetch('/api/freefall/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json();
+        setFreefallOutput(data.ok ? 'Stopped current Freefall task.' : `Error: ${data.error || 'stop failed'}`);
+      } catch (err) {
+        setFreefallOutput(`Stop failed: ${err.message}`);
+      }
+    }
+
+    window.freefallObserve = freefallObserve;
+    window.freefallRunTask = freefallRunTask;
+    window.freefallStopTask = freefallStopTask;
+
+    // ---------------------------------------------------------------------------
     // Init
     // ---------------------------------------------------------------------------
     loadChatRepos();
+    initFreefallControls();
     startTelemetryPolling();
     startOpenclawPolling();

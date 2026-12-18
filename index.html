@@ -948,14 +948,32 @@
                     </div>
                   </div>
                   <!-- Freefall Brain -->
-                  <div style="background:rgba(0,0,0,0.2); padding:14px; border-radius:10px; border:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
-                    <div>
-                      <strong style="color:#fff; font-size:0.9rem;">🪂 Freefall Brain (Ambient Desktop MCP)</strong>
-                      <div style="font-size:0.75rem; color:var(--color-text-muted); margin-top:2px;">Local macOS screen/audio/AX daemon on ws://127.0.0.1:8765</div>
+                  <div style="background:rgba(0,0,0,0.2); padding:14px; border-radius:10px; border:1px solid var(--border-color);">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <div>
+                        <strong style="color:#fff; font-size:0.9rem;">🪂 Freefall Brain (Ambient Desktop MCP)</strong>
+                        <div style="font-size:0.75rem; color:var(--color-text-muted); margin-top:2px;">Local macOS screen/audio/AX daemon on ws://127.0.0.1:8765</div>
+                      </div>
+                      <div style="text-align:right;">
+                        <span id="id-freefall-status-badge" class="status-badge" style="font-size:0.7rem; font-weight:bold;">Checking</span>
+                        <div id="id-freefall-stats" style="font-size:0.75rem; color:#fff; font-family:'JetBrains Mono', monospace; margin-top:4px;">-</div>
+                      </div>
                     </div>
-                    <div style="text-align:right;">
-                      <span id="id-freefall-status-badge" class="status-badge" style="font-size:0.7rem; font-weight:bold;">Checking</span>
-                      <div id="id-freefall-stats" style="font-size:0.75rem; color:#fff; font-family:'JetBrains Mono', monospace; margin-top:4px;">-</div>
+                    <div id="id-freefall-controls" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-color);">
+                      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        <input id="id-freefall-prompt" type="text" placeholder="Remote Mac prompt (e.g. open Downloads folder)..." style="flex:1; min-width:180px; background:rgba(0,0,0,0.35); border:1px solid var(--border-color); color:#fff; border-radius:6px; padding:6px 8px; font-size:0.78rem;">
+                        <select id="id-freefall-mode" style="background:rgba(0,0,0,0.35); border:1px solid var(--border-color); color:#fff; border-radius:6px; padding:6px 8px; font-size:0.75rem;">
+                          <option value="dry-run">dry-run</option>
+                          <option value="background">background</option>
+                          <option value="guide">guide</option>
+                          <option value="drive">drive</option>
+                        </select>
+                        <button type="button" onclick="freefallObserve()" style="background:rgba(255,255,255,0.08); border:1px solid var(--border-color); color:#fff; border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;">Observe</button>
+                        <button type="button" onclick="freefallRunTask()" style="background:rgba(0,230,118,0.18); border:1px solid var(--status-green); color:var(--status-green); border-radius:6px; padding:6px 10px; font-size:0.75rem; font-weight:bold; cursor:pointer;">Run</button>
+                        <button type="button" onclick="freefallStopTask()" style="background:rgba(255,23,68,0.15); border:1px solid var(--status-red); color:var(--status-red); border-radius:6px; padding:6px 10px; font-size:0.75rem; cursor:pointer;">Stop</button>
+                      </div>
+                      <div id="id-freefall-output" style="font-size:0.73rem; color:var(--color-text-muted); font-family:'JetBrains Mono', monospace; margin-top:8px; white-space:pre-wrap; word-break:break-word;"></div>
+                      <img id="id-freefall-preview" alt="Freefall live Mac screen frame" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:6px; border:1px solid var(--border-color); margin-top:8px; background:#000;">
                     </div>
                   </div>
                 </div>

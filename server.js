@@ -1194,6 +1194,9 @@ const approvalsApi = require('./approvals-api').createApprovalsApi({
   isAdmin,
   actorOf,
 });
+const freefallBridge = require('./freefall-bridge').createFreefallBridge({
+  isAdmin,
+});
 const runChanges = require('./run-changes').createRunChanges();
 const agentsApi = require('./agents-api').createAgentsApi({
   runsFile: RUNS_FILE,
@@ -2042,6 +2045,9 @@ function handleRequest(req, res) {
   if (req.url.startsWith('/api/eval/leaderboard') && req.method === 'GET') {
     const board = evalHarness.getLeaderboard({ ledgerDB });
     return sendJson(res, 200, { ok: true, ...board });
+  }
+  if (req.url.startsWith('/api/freefall')) {
+    if (freefallBridge.handle(req, res, { sendJson, readJsonBody })) return;
   }
   if (req.url.startsWith('/api/agents/')) {
     if (approvalsApi.handle(req, res, { sendJson, readJsonBody })) return;
