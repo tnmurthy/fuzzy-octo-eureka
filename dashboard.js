@@ -1314,6 +1314,7 @@
     const previousServiceStates = {
       ollama: null,
       openclaw: null,
+      freefall: null,
       watchtower: null
     };
 
@@ -1336,6 +1337,7 @@
 
       checkFlip('ollama', 'Ollama Local Cluster', '🧠');
       checkFlip('openclaw', 'OpenClaw Gateway', '🦁');
+      checkFlip('freefall', 'Freefall Brain', '🪂');
       checkFlip('watchtower', 'Docker Watchtower', '🐳');
     }
 
@@ -1346,6 +1348,7 @@
       if (data.services.ollama) setServiceDot('id-ollama-dot', data.services.ollama.online, 'Online', 'Offline');
       if (data.services.openclaw) setServiceDot('id-openclaw-dot', data.services.openclaw.online, 'Online', 'Offline');
       if (data.services.openhands) setServiceDot('id-openhands-dot', data.services.openhands.online, 'Online', 'Offline');
+      if (data.services.freefall) setServiceDot('id-freefall-dot', data.services.freefall.online, 'Online', 'Offline');
       if (data.services.watchtower) setServiceDot('id-watchtower-dot', data.services.watchtower.online, 'Online', 'Offline');
     }
 
@@ -1586,6 +1589,27 @@
         }
         if (ohStats) {
           ohStats.innerText = oh.online ? `127.0.0.1:${oh.port || 3000}` : 'Container stopped';
+        }
+      }
+      if (data.services && data.services.freefall) {
+        const ff = data.services.freefall;
+        const ffBadge = document.getElementById('id-freefall-status-badge');
+        const ffStats = document.getElementById('id-freefall-stats');
+        if (ffBadge) {
+          if (ff.online) {
+            ffBadge.innerText = 'Online';
+            ffBadge.style.backgroundColor = 'rgba(0,230,118,0.15)';
+            ffBadge.style.color = 'var(--status-green)';
+            ffBadge.style.borderColor = 'var(--status-green)';
+          } else {
+            ffBadge.innerText = 'Offline';
+            ffBadge.style.backgroundColor = 'rgba(255,23,68,0.15)';
+            ffBadge.style.color = 'var(--status-red)';
+            ffBadge.style.borderColor = 'var(--status-red)';
+          }
+        }
+        if (ffStats) {
+          ffStats.innerText = ff.online ? `ws://127.0.0.1:${ff.port || 8765}` : 'Stopped (open Freefall.app)';
         }
       }
 

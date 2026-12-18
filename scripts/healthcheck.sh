@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/healthcheck.sh - Unified Infrastructure Health Probe
-# Checks all 6 core ports, PM2 daemon processes, and local Ollama inference.
+# Checks all core ports, PM2 daemon processes, and local inference/Freefall.
 #
 # Usage:
 #   bash scripts/healthcheck.sh          # Human-readable terminal output
@@ -29,6 +29,8 @@ SERVICES=(
   "OpenHands Canvas|http://127.0.0.1:3000/|3000|200"
   "Meilisearch Signals|http://127.0.0.1:7700/health|7700|200"
   "Ollama Inference|http://127.0.0.1:11434/api/tags|11434|200"
+  "oMLX + Splash|http://127.0.0.1:8001/v1/models|8001|200"
+  "Freefall Brain|http://127.0.0.1:8765/|8765|426"
 )
 
 TOTAL=${#SERVICES[@]}
@@ -89,10 +91,15 @@ for entry in "${SERVICES[@]}"; do
     HTTP_CODE="000"
   fi
 
-  # Extra details for Ollama models
+  # Extra details for Ollama / oMLX models
   if [ "$port" = "11434" ] && [ "$STATUS" = "ONLINE" ]; then
     MODELS_COUNT=$(curl -s --max-time 2 http://127.0.0.1:11434/api/tags 2>/dev/null | grep -o '"name":' | wc -l | tr -d ' ')
     DETAILS="${MODELS_COUNT} model(s) loaded"
+  elif [ "$port" = "8001" ] && [ "$STATUS" = "ONLINE" ]; then
+    MODELS_COUNT=$(curl -s --max-time 2 http://127.0.0.1:8001/v1/models 2>/dev/null | grep -o '"id":' | wc -l | tr -d ' ')
+    DETAILS="${MODELS_COUNT} model(s) served"
+  elif [ "$port" = "8765" ] && [ "$STATUS" = "ONLINE" ]; then
+    DETAILS="WebSocket MCP ready (426)"
   fi
 
   if [ "$JSON_MODE" = false ]; then

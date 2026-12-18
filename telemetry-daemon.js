@@ -37,6 +37,7 @@ const OLLAMA_HOST = envValues['OLLAMA_HOST'] || '127.0.0.1';
 const OLLAMA_PORT = Number(envValues['OLLAMA_PORT']) || 11434;
 const OPENCLAW_PORT = 18789;
 const OPENHANDS_PORT = Number(process.env.OPENHANDS_PORT) || 3000;
+const FREEFALL_PORT = Number(process.env.FREEFALL_PORT) || 8765;
 
 function writeDaemonLog(msg, level = 'INFO') {
   try {
@@ -221,10 +222,11 @@ function updateHistory(newPoint) {
 
 async function tick() {
   const cpu = getCpuUsage();
-  const [ollamaTcp, openclawTcp, openhandsTcp] = await Promise.all([
+  const [ollamaTcp, openclawTcp, openhandsTcp, freefallTcp] = await Promise.all([
     testTcpPort(OLLAMA_PORT, OLLAMA_HOST),
     testTcpPort(OPENCLAW_PORT),
-    testTcpPort(OPENHANDS_PORT)
+    testTcpPort(OPENHANDS_PORT),
+    testTcpPort(FREEFALL_PORT)
   ]);
 
   let ollamaLatencyMs = ollamaTcp.latencyMs;
@@ -245,6 +247,7 @@ async function tick() {
       ollama: { online: ollamaTcp.online, port: OLLAMA_PORT, latencyMs: ollamaLatencyMs },
       openclaw: { online: openclawTcp.online, port: OPENCLAW_PORT, latencyMs: openclawTcp.latencyMs },
       openhands: { online: openhandsTcp.online, port: OPENHANDS_PORT, latencyMs: openhandsTcp.latencyMs },
+      freefall: { online: freefallTcp.online, port: FREEFALL_PORT, latencyMs: freefallTcp.latencyMs },
       watchtower: { online: true, name: 'watchtower', status: 'Monitoring disabled', image: 'containrrr/watchtower' }
     },
     activeModels,
@@ -262,7 +265,8 @@ async function tick() {
       openclaw: { pluginsCount: 0, toolsCount: 16 },
       hermes: { tracesCount: 0, activeRunners: 1 },
       mantis: { skillsCount: 19, activeAudits: 0 },
-      openhands: { canvasPort: OPENHANDS_PORT, online: openhandsTcp.online }
+      openhands: { canvasPort: OPENHANDS_PORT, online: openhandsTcp.online },
+      freefall: { brainPort: FREEFALL_PORT, online: freefallTcp.online }
     }
   };
 
