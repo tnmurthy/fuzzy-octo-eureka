@@ -27,7 +27,7 @@ jobs:
       - name: Verify PowerShell Script Syntax
         shell: pwsh
         run: |
-          foreach ($script in './telemetry-daemon.ps1', './install-teammate.ps1') {
+          foreach ($script in './infra/telemetry-daemon.ps1', './infra/install-teammate.ps1') {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
               (Resolve-Path $script), [ref]$null, [ref]$errors
@@ -45,4 +45,4 @@ jobs:
 
       - name: Agent stats tests
         shell: pwsh
-        run: ./agent-stats.test.ps1
+        run: ./infra/agent-stats.test.ps1
