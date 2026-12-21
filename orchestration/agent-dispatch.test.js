@@ -611,39 +611,15 @@ echo '{"type":"result","subtype":"success","result":"done","is_error":false,"tot
   assert.equal(saved.eval_score, r.end.eval_score);
 });
 
-test('codex: defaults to lean oMLX provider (:8001/v1) and preserves CODEX_LOCAL=ollama fallback', () => {
+test('codex: defaults to lean Ollama provider (qwen3.8:27b)', () => {
   const t = setup({ withTests: false });
   const argsOut = path.join(t.dir, 'codex-args.txt');
   const codexHome = path.join(t.dir, 'codex-home');
+  const seenHome = path.join(t.dir, 'seen-home.txt');
   fs.writeFileSync(path.join(t.bin, 'codex'), `#!/usr/bin/env bash
 printf '%s\\n' "$@" > "$CODEX_SEEN_ARGS"
 printf '%s\\n' "$CODEX_HOME" > "$CODEX_SEEN_HOME"
-printf '%s\\n' "$OMLX_API_KEY" > "$CODEX_SEEN_KEY"
 `, { mode: 0o755 });
-  const seenHome = path.join(t.dir, 'seen-home.txt');
-  const seenKey = path.join(t.dir, 'seen-key.txt');
-
-  const resOmlx = spawnSync(BASH, [posix(SCRIPT), 'codex', posix(t.repo), 'task/x', posix(t.prompt), 'run-codex-omlx'], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${t.bin}${path.delimiter}${process.env.PATH}`,
-      AGENT_RUNS_DIR: posix(t.runs),
-      CODEX_ARCH_HOME: posix(codexHome),
-      CODEX_SEEN_ARGS: posix(argsOut),
-      CODEX_SEEN_HOME: posix(seenHome),
-      CODEX_SEEN_KEY: posix(seenKey),
-    },
-  });
-  assert.equal(resOmlx.status, 0, resOmlx.stderr);
-  const cfgOmlx = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
-  assert.match(cfgOmlx, /model_provider = "omlx"/);
-  assert.match(cfgOmlx, /model = "Qwen4-35B-A3B-4bit"/);
-  assert.match(cfgOmlx, /base_url = "http:\/\/127\.0\.0\.1:8001\/v1"/);
-  const argvOmlx = fs.readFileSync(argsOut, 'utf8');
-  assert.doesNotMatch(argvOmlx, /--oss/);
-  assert.match(argvOmlx, /-m\nQwen4-35B-A3B-4bit/);
-  assert.equal(fs.readFileSync(seenKey, 'utf8').trim(), 'local');
 
   const resOllama = spawnSync(BASH, [posix(SCRIPT), 'codex', posix(t.repo), 'task/y', posix(t.prompt), 'run-codex-ollama'], {
     encoding: 'utf8',
@@ -652,10 +628,8 @@ printf '%s\\n' "$OMLX_API_KEY" > "$CODEX_SEEN_KEY"
       PATH: `${t.bin}${path.delimiter}${process.env.PATH}`,
       AGENT_RUNS_DIR: posix(t.runs),
       CODEX_ARCH_HOME: posix(codexHome),
-      CODEX_LOCAL: 'ollama',
       CODEX_SEEN_ARGS: posix(argsOut),
       CODEX_SEEN_HOME: posix(seenHome),
-      CODEX_SEEN_KEY: posix(seenKey),
     },
   });
   assert.equal(resOllama.status, 0, resOllama.stderr);
@@ -663,4 +637,5 @@ printf '%s\\n' "$OMLX_API_KEY" > "$CODEX_SEEN_KEY"
   assert.match(cfgOllama, /local_provider = "ollama"/);
   assert.match(cfgOllama, /model = "qwen3\.8:27b"/);
   assert.match(fs.readFileSync(argsOut, 'utf8'), /--local-provider\nollama/);
+  assert.equal(fs.readFileSync(seenHome, 'utf8').trim(), posix(codexHome));
 });

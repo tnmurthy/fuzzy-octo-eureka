@@ -226,10 +226,8 @@ run_agent() {
   esac
 }
 
-# codex is the local "architect", defaulting to oMLX (CODEX_LOCAL=omlx;
-# base URL CODEX_BASE_URL, default http://127.0.0.1:8001/v1; model
-# CODEX_MODEL, default Qwen4-35B-A3B-4bit). Set CODEX_LOCAL=ollama (and
-# CODEX_MODEL=qwen3.8:27b) to fall back to Ollama. It uses a LEAN home: a clean
+# codex is the local "architect", run on Ollama (CODEX_LOCAL, default ollama;
+# model CODEX_MODEL, default qwen3.8:27b). It uses a LEAN home: a clean
 # CODEX_HOME with no auth.json, no 101MB remote plugin catalog, and no remote
 # context, so its first turn stays inside the model's window. The user's
 # default ~/.codex loads a huge remote catalog that inflates the prompt to
@@ -238,34 +236,16 @@ run_agent() {
 # change the home (e.g. back to $HOME/.codex if the catalog is cleaned up).
 run_codex() {
   local limit="$1"
-  local provider="${CODEX_LOCAL:-omlx}"
   local home="${CODEX_ARCH_HOME:-$RUNS_DIR/codex-architect}"
   mkdir -p "$home"
-  if [ "$provider" = omlx ]; then
-    local model="${CODEX_MODEL:-Qwen4-35B-A3B-4bit}"
-    local base_url="${CODEX_BASE_URL:-http://127.0.0.1:8001/v1}"
-    cat > "$home/config.toml" <<EOF
-model_provider = "omlx"
-model = "$model"
-
-[model_providers.omlx]
-name = "oMLX"
-base_url = "$base_url"
-env_key = "OMLX_API_KEY"
-EOF
-    OMLX_API_KEY="${OMLX_API_KEY:-local}" CODEX_HOME="$home" run_timeout "$limit" codex exec \
-       -C "$worktree" -s workspace-write -m "$model" "$prompt"
-  else
-    local model="${CODEX_MODEL:-qwen3.8:27b}"
-    cat > "$home/config.toml" <<EOF
+  cat > "$home/config.toml" <<EOF
 [oss]
-local_provider = "$provider"
-model = "$model"
+local_provider = "${CODEX_LOCAL:-ollama}"
+model = "${CODEX_MODEL:-qwen3.8:27b}"
 EOF
-    CODEX_HOME="$home" run_timeout "$limit" codex exec --oss \
-       --local-provider "$provider" \
-       -C "$worktree" -s workspace-write -m "$model" "$prompt"
-  fi
+  CODEX_HOME="$home" run_timeout "$limit" codex exec --oss \
+     --local-provider "${CODEX_LOCAL:-ollama}" \
+     -C "$worktree" -s workspace-write -m "${CODEX_MODEL:-qwen3.8:27b}" "$prompt"
 }
 
 run_openhands() {
