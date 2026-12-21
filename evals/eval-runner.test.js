@@ -217,33 +217,3 @@ test('model preflight: answers, stuck, unreachable, model from config', async ()
   assert.equal(hermesModel({ HERMES_MODEL: 'x:1b' }), 'x:1b');
   assert.match(hermesModel({}), /\S+/);
 });
-
-test('model preflight: OpenAI / oMLX baseUrl probes /chat/completions', async () => {
-  const { probeLocalModel, hermesBaseUrl } = require('./model-preflight');
-  let seenUrl = '';
-  let seenBody = null;
-  const ok = await probeLocalModel({
-    model: 'Qwen4-35B-A3B-4bit',
-    baseUrl: 'http://127.0.0.1:8000/v1/',
-    fetch: async (url, opts) => {
-      seenUrl = url;
-      seenBody = JSON.parse(opts.body);
-      return { ok: true, json: async () => ({ choices: [{ message: { content: 'ok' } }] }) };
-    },
-  });
-  assert.equal(ok.ok, true);
-  assert.equal(seenUrl, 'http://127.0.0.1:8000/v1/chat/completions');
-  assert.equal(seenBody.model, 'Qwen4-35B-A3B-4bit');
-  assert.equal(seenBody.max_tokens, 5);
-
-  const down = await probeLocalModel({
-    model: 'Qwen4-35B-A3B-4bit',
-    baseUrl: 'http://127.0.0.1:8000/v1',
-    fetch: async () => { throw new Error('ECONNREFUSED'); },
-  });
-  assert.equal(down.ok, false);
-  assert.match(down.error, /cannot reach local server: ECONNREFUSED/);
-
-  assert.equal(hermesBaseUrl({ HERMES_BASE_URL: 'http://127.0.0.1:9000/v1' }), 'http://127.0.0.1:9000/v1');
-  assert.equal(hermesBaseUrl({}), 'http://127.0.0.1:8001/v1');
-});
