@@ -1,7 +1,7 @@
 // node --test context-view.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildContextView, buildMembers, combineMemory } = require('./context-view');
+const { buildContextView, buildMembers, combineMemory, analyzeHygiene } = require('./context-view');
 
 const ME = 'u-me';
 const MATE = 'u-mate';
@@ -65,4 +65,22 @@ test('buildContextView works with the team store off, on, or failing', () => {
   const failed = buildContextView({ local, error: 'Supabase sign-in failed (400)' });
   assert.equal(failed.teamStore, 'error');
   assert.match(failed.note, /sign-in failed/);
+});
+
+test('analyzeHygiene flags duplicates, local-only, and long memories plus project coverage', () => {
+  const rows = [
+    { id: 'a', title: 'Postgres lock rule', content: 'Always wrap supabase db reset inside db-lock.sh before running tests.', project: 'app', shared: true, private: false, local: false },
+    { id: 'b', title: 'Postgres lock rule copy', content: 'Always wrap supabase db reset inside db-lock.sh before running tests.', project: 'app', shared: false, private: false, local: true },
+    { id: 'c', title: 'Huge note', content: 'x'.repeat(1200), project: 'web', shared: false, private: true, local: true },
+  ];
+  const { entries, hygiene } = analyzeHygiene(rows);
+  assert.equal(hygiene.duplicatePairs, 1);
+  assert.equal(hygiene.duplicateCount, 2);
+  assert.equal(hygiene.localOnlyCount, 1);
+  assert.equal(hygiene.longCount, 1);
+  assert.equal(entries[0].duplicates[0].id, 'b');
+  assert.ok(entries[1].flags.includes('local-only'));
+  assert.ok(entries[2].flags.includes('long'));
+  assert.equal(hygiene.projects[0].project, 'app');
+  assert.equal(hygiene.projects[0].count, 2);
 });
