@@ -1,0 +1,47 @@
+/* tokens.css - shared design tokens across Arunachala & Drisyon portals */
+:root {
+  --bg-primary: #0a0c10;
+  --bg-secondary: #121620;
+  --bg-card: rgba(22, 28, 41, 0.7);
+  --bg-card-hover: rgba(30, 38, 56, 0.9);
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-color-glow: rgba(0, 176, 255, 0.3);
+
+  --color-text-main: #f0f2f5;
+  --color-text-muted: #8b9bb4;
+  /* Legacy aliases used across dashboard & cockpit pages */
+  --color-text: var(--color-text-main);
+  --text-secondary: var(--color-text-muted);
+  --text-muted: var(--color-text-muted);
+
+  --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --status-green: #00e676;
+  --status-green-glow: rgba(0, 230, 118, 0.2);
+  --status-amber: #ffb300;
+  --status-amber-glow: rgba(255, 179, 0, 0.2);
+  --status-red: #ff1744;
+  --status-red-glow: rgba(255, 23, 68, 0.2);
+  --status-blue: #00b0ff;
+  --status-blue-glow: rgba(0, 176, 255, 0.2);
+  --accent: var(--status-blue);
+
+  /* Shared z-index scale */
+  --z-sticky: 50;
+  --z-modal: 1000;
+  --z-tooltip: 1200;
+  --z-toast: 2000;
+
+  --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Drisyon AI client portal palette variant */
+:root[data-portal='drisyon'] {
+  --bg-primary: #030712;
+  --bg-secondary: #0f172a;
+  --bg-card: rgba(17, 24, 39, 0.78);
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --accent: #9333ea;
+  --border-color-glow: rgba(168, 85, 247, 0.35);
+}

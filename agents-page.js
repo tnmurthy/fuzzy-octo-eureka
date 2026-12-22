@@ -937,7 +937,11 @@
   async function refresh() {
     try {
       const r = await fetch('/api/agents/overview');
-      if (r.status === 401) { location.href = '/login?redirect=/agents'; return; }
+      if (r.status === 401) {
+        const target = location.pathname + location.search + location.hash;
+        location.href = `/login?redirect=${encodeURIComponent(target)}`;
+        return;
+      }
       const b = await r.json();
       renderCap(b.cap);
       renderCapAdmin(b.admin, b.capSettings);

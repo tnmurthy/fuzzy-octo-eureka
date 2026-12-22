@@ -1,31 +1,4 @@
-/* Design Tokens */
-:root {
-  --bg-primary: #0a0c10;
-  --bg-secondary: #121620;
-  --bg-card: rgba(22, 28, 41, 0.7);
-  --bg-card-hover: rgba(30, 38, 56, 0.9);
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-color-glow: rgba(0, 176, 255, 0.3);
-
-  --color-text-main: #f0f2f5;
-  --color-text-muted: #8b9bb4;
-  /* Legacy token aliases used across dashboard & cockpit pages */
-  --color-text: var(--color-text-main);
-  --text-secondary: var(--color-text-muted);
-  --text-muted: var(--color-text-muted);
-
-  /* Dynatrace Color Coding */
-  --status-green: #00e676;
-  --status-green-glow: rgba(0, 230, 118, 0.2);
-  --status-amber: #ffb300;
-  --status-amber-glow: rgba(255, 179, 0, 0.2);
-  --status-red: #ff1744;
-  --status-red-glow: rgba(255, 23, 68, 0.2);
-  --status-blue: #00b0ff;
-  --status-blue-glow: rgba(0, 176, 255, 0.2);
-
-  --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
+@import url('/tokens.css');
 
 /* Reset & Base Styles */
 * {
@@ -1251,7 +1224,7 @@ canvas {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 1000;
+  z-index: var(--z-tooltip, 1200);
   text-align: center;
 }
 

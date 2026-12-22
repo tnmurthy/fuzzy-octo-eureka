@@ -284,12 +284,12 @@ body { margin: 0; background: var(--bg-primary); color: var(--color-text-main); 
 /* Quick replies and the draft bar (ask-draft.js) */
 .ask-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .ask-quick:empty { display: none; }
-.ask-chip {
+.ask-quick .ask-chip {
   font: inherit; font-size: 0.8rem; cursor: pointer; border-radius: 999px; padding: 3px 10px;
   color: var(--color-text-main); background: var(--bg-card); border: 1px solid var(--border-color);
 }
-.ask-chip:hover { border-color: var(--status-blue); color: var(--status-blue); }
-.ask-chip.go { border-color: var(--status-green); color: var(--status-green); font-weight: 600; }
+.ask-quick .ask-chip:hover { border-color: var(--status-blue); color: var(--status-blue); }
+.ask-quick .ask-chip.go { border-color: var(--status-green); color: var(--status-green); font-weight: 600; }
 .ask-draft { margin-top: 8px; }
 .ask-draft .ask-btn { font-size: 0.8rem; padding: 5px 10px; }
 .ask-shrink { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 8px; }

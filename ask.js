@@ -24,10 +24,36 @@
   };
   const TONES = { 'needs-you': 'amber', working: 'blue', queued: 'muted', review: 'green', done: 'green', failed: 'red', stopped: 'muted' };
 
+  const DRAFT_REQ_KEY = 'ask.draft.request';
+  const DRAFT_REPLY_KEY = 'ask.draft.reply';
+  function saveDrafts() {
+    try {
+      const reqEl = $('request');
+      const repEl = $('reply');
+      if (reqEl && reqEl.value.trim()) sessionStorage.setItem(DRAFT_REQ_KEY, reqEl.value);
+      if (repEl && repEl.value.trim()) sessionStorage.setItem(DRAFT_REPLY_KEY, repEl.value);
+    } catch (_) {}
+  }
+  function restoreDrafts() {
+    try {
+      const reqEl = $('request');
+      const repEl = $('reply');
+      const savedReq = sessionStorage.getItem(DRAFT_REQ_KEY);
+      const savedRep = sessionStorage.getItem(DRAFT_REPLY_KEY);
+      if (reqEl && !reqEl.value && savedReq) reqEl.value = savedReq;
+      if (repEl && !repEl.value && savedRep) repEl.value = savedRep;
+    } catch (_) {}
+  }
+
   async function api(url, body) {
     const opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
     const res = await fetch(url, opts);
-    if (res.status === 401) { location.href = '/login?redirect=/agents'; throw new Error('signed out'); }
+    if (res.status === 401) {
+      saveDrafts();
+      const target = location.pathname + location.search + location.hash;
+      location.href = `/login?redirect=${encodeURIComponent(target)}`;
+      throw new Error('signed out');
+    }
     let b = null;
     try { b = await res.json(); } catch (_) { /* not JSON */ }
     if (!res.ok || !b || b.ok === false) throw new Error((b && b.error) || `HTTP ${res.status}`);
@@ -531,6 +557,7 @@
       const r = await api('/api/agents/queue', { runId: state.openId, text, ...(helper ? { helper } : {}) });
       state.helperFor = null;
       $('reply').value = '';
+      try { sessionStorage.removeItem(DRAFT_REPLY_KEY); } catch (_) {}
       msg.textContent = r.queued ? 'Saved: it is sent when the helper finishes.' : '';
       if (r.runId) state.openId = r.runId;
       await loadMine();
@@ -564,6 +591,13 @@
   setKind('answer', false);
 
   // ---- start ---------------------------------------------------------------------
+  restoreDrafts();
+  try {
+    const reqEl = $('request');
+    const repEl = $('reply');
+    if (reqEl) reqEl.addEventListener('input', () => { try { reqEl.value.trim() ? sessionStorage.setItem(DRAFT_REQ_KEY, reqEl.value) : sessionStorage.removeItem(DRAFT_REQ_KEY); } catch (_) {} });
+    if (repEl) repEl.addEventListener('input', () => { try { repEl.value.trim() ? sessionStorage.setItem(DRAFT_REPLY_KEY, repEl.value) : sessionStorage.removeItem(DRAFT_REPLY_KEY); } catch (_) {} });
+  } catch (_) {}
   const fromHash = decodeURIComponent((location.hash.match(/^#t=(.+)$/) || [])[1] || '');
   loadProjects();
   loadMine().then(() => (fromHash ? openThread(fromHash) : showNew()));

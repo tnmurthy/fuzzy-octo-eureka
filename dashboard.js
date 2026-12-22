@@ -2034,30 +2034,54 @@
       const q = input.value.trim();
       if (!q) return;
 
-      resultsEl.innerHTML = '<div style="color:var(--color-text-muted); font-style:italic; font-size:0.8rem;">Searching memories via embeddings...</div>';
+      resultsEl.replaceChildren();
+      const loading = document.createElement('div');
+      loading.style.cssText = 'color:var(--color-text-muted); font-style:italic; font-size:0.8rem;';
+      loading.textContent = 'Searching memories via embeddings...';
+      resultsEl.appendChild(loading);
       try {
         const res = await fetch(`/api/memory/search?q=${encodeURIComponent(q)}&tenant=*&topK=5`);
         const data = await res.json();
+        resultsEl.replaceChildren();
         if (!data.ok || !data.memories || data.memories.length === 0) {
-          resultsEl.innerHTML = '<div style="color:var(--color-text-muted); font-size:0.8rem;">No matching memories found.</div>';
+          const empty = document.createElement('div');
+          empty.style.cssText = 'color:var(--color-text-muted); font-size:0.8rem;';
+          empty.textContent = 'No matching memories found.';
+          resultsEl.appendChild(empty);
           return;
         }
-        let html = `<div style="font-size:0.75rem; color:var(--status-green); font-weight:600; margin-bottom:4px;">Ranked via ${data.ranker} (${data.count} results):</div>`;
+        const head = document.createElement('div');
+        head.style.cssText = 'font-size:0.75rem; color:var(--status-green); font-weight:600; margin-bottom:4px;';
+        head.textContent = `Ranked via ${data.ranker} (${data.count} results):`;
+        resultsEl.appendChild(head);
         data.memories.forEach(m => {
-          html += `
-            <div style="background:rgba(0,0,0,0.25); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <strong style="color:var(--status-blue); font-size:0.85rem;">${m.title || m.id}</strong>
-                <span class="status-badge" style="font-size:0.65rem; padding:1px 6px;">Score: ${m.score}</span>
-              </div>
-              <div style="color:#cfd8dc; font-size:0.8rem; line-height:1.4;">${m.content}</div>
-              <div style="font-size:0.7rem; color:var(--color-text-muted); margin-top:4px; font-family:'JetBrains Mono', monospace;">Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'}</div>
-            </div>
-          `;
+          const card = document.createElement('div');
+          card.style.cssText = 'background:rgba(0,0,0,0.25); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px;';
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;';
+          const title = document.createElement('strong');
+          title.style.cssText = 'color:var(--status-blue); font-size:0.85rem;';
+          title.textContent = m.title || m.id || '';
+          const score = document.createElement('span');
+          score.className = 'status-badge';
+          score.style.cssText = 'font-size:0.65rem; padding:1px 6px;';
+          score.textContent = `Score: ${m.score}`;
+          top.append(title, score);
+          const content = document.createElement('div');
+          content.style.cssText = 'color:#cfd8dc; font-size:0.8rem; line-height:1.4; white-space:pre-wrap;';
+          content.textContent = m.content || '';
+          const meta = document.createElement('div');
+          meta.style.cssText = "font-size:0.7rem; color:var(--color-text-muted); margin-top:4px; font-family:'JetBrains Mono', monospace;";
+          meta.textContent = `Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'}`;
+          card.append(top, content, meta);
+          resultsEl.appendChild(card);
         });
-        resultsEl.innerHTML = html;
       } catch (err) {
-        resultsEl.innerHTML = `<div style="color:var(--status-red); font-size:0.8rem;">Search failed: ${err.message}</div>`;
+        resultsEl.replaceChildren();
+        const fail = document.createElement('div');
+        fail.style.cssText = 'color:var(--status-red); font-size:0.8rem;';
+        fail.textContent = `Search failed: ${err.message}`;
+        resultsEl.appendChild(fail);
       }
     }
 
@@ -2245,6 +2269,13 @@
       if (!text) {
         setFreefallOutput('Enter a prompt for Freefall first.');
         return;
+      }
+      if (mode === 'drive') {
+        const ok = confirm('Freefall "drive" mode will take live control of mouse and keyboard on this Mac. Continue?');
+        if (!ok) {
+          setFreefallOutput('Drive run cancelled.');
+          return;
+        }
       }
       setFreefallOutput(`Submitting (${mode})...`);
       try {

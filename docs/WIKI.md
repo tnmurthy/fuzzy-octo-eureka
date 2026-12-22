@@ -61,8 +61,8 @@ All human directives enter through the **Main Agent (🧭 Arunachala Ramana)**, 
     - **Responsibility:** Autonomous local reasoning loops running directly on local Ollama weights with zero API cost.
     - **Model:** `gemma3:4b` / `qwen2.5-coder:3b`.
 11. **👐 OpenHands Canvas Sandbox (`openhands`)**
-    - **Responsibility:** Containerized full-stack development sandbox with interactive web canvas on Port 8000.
-    - **Access URL:** `http://127.0.0.1:8000/canvas/`
+    - **Responsibility:** Containerized full-stack development sandbox with interactive web canvas on Port 3000.
+    - **Access URL:** `http://127.0.0.1:3000/`
 
 ---
 
@@ -89,7 +89,7 @@ In the **🧭 Agent Runs** tab, use the Quick Dispatch form to assign real engin
 | Operational Layer | Ingress / Endpoint | What to Inspect |
 | :--- | :--- | :--- |
 | **📌 Kanban Board** | `/` (Tab: Kanban) | Real-time task board synced bi-directionally with `TASKS.md`. |
-| **👐 OpenHands Canvas** | `/canvas/` (`:8000`) | Visual coding sandbox, interactive terminal, and browser preview. |
+| **👐 OpenHands Canvas** | `127.0.0.1:3000` (via `canvas.mytestbed.tech`) | Visual coding sandbox, interactive terminal, and browser preview. |
 | **🗂️ Team Org Chart** | [`/team.html`](/team.html) | 5-Tier hierarchy showing live status dots and runtime toolchains. |
 | **🛡️ Patrol Watchdog** | [`/api/patrol/status`](/api/patrol/status) | PM2 Process #7 running 6h Mantis AppSec sweeps and Mon 09:00 IST digests. |
 | **💼 Client Portal** | [`/invoicing.html`](/invoicing.html) | Cryptographic milestone audit hashes (`SHA256:...`) and printable PDF invoices. |
@@ -275,7 +275,7 @@ Local-First Development (tech on M5 Max)
        ▼
 Evidence Verification (qa + Mantis DEC-005)
        ▼
-Interactive Preview (OpenHands Canvas :8000)
+Interactive Preview (OpenHands Canvas :3000)
        ▼
 Final Git Bundle & Remaining 50% Payment ($5,000)
        ▼
@@ -296,7 +296,7 @@ Margin Audit (cfo: ~99.7% delivery margin)
 | **🛡️ AppSec (Mantis)** | Security & Access Audit | `"Audit all /api endpoints for ReBAC authorization and test for tenant memory isolation leaks."` | Vulnerability scan report + reproduction script + verified remediation diff. |
 | **📊 Finance Controller (`cfo`)** | Margin & Unit Economics | `"Audit token consumption for client project alpha and calculate gross profit margin vs invoice amount."` | Profitability ledger showing token burn vs revenue (target: > 85% gross margin). |
 | **🛠️ DevOps (`infra`)** | Process & Ingress Ops | `"Check PM2 process health, verify Ollama Metal latency, and ensure Cloudflare tunnel routes both domains."` | PM2 status dump + latency histogram + tunnel ingress table. |
-| **👐 OpenHands** | Visual UI / Sandboxed Build | `"Build an interactive telemetry widget in the Canvas sandbox and preview on port 8000."` | Live preview in OpenHands Canvas + exportable frontend bundle. |
+| **👐 OpenHands** | Visual UI / Sandboxed Build | `"Build an interactive telemetry widget in the Canvas sandbox and preview on port 3000."` | Live preview in OpenHands Canvas + exportable frontend bundle. |
 
 ---
 
