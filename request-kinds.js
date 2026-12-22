@@ -51,7 +51,7 @@ function resolveKind({ requested, parentKind = null, approvePlan = false, follow
 }
 
 /** Guidance appended after the task (never before: the first 160 chars name the run). */
-function kindBlock(kind) {
+function kindBlock(kind, { followUp = false } = {}) {
   switch (kind) {
     case 'answer':
       return '\n\n---\nHow to respond: answer in your reply, in plain language a non-technical reader understands. Read whatever you need, but do not change any files.';
@@ -60,6 +60,9 @@ function kindBlock(kind) {
     case 'plan':
       return '\n\n---\nHow to respond: do not change any files yet. Look at what is needed, then reply with a short plan in plain language:\n1. What you will do, as numbered steps.\n2. What it affects (pages, files, people).\n3. Anything you need to know first.\nThe person approves the plan before any change is made.';
     case 'change':
+      if (followUp) {
+        return '\n\n---\nThis is a follow-up on the approved change request on this branch. Address the latest instruction above, keep changes minimal, and commit your work. Do not push, open a pull request or deploy: the person sends the draft for review from the page. Do not give them terminal commands to run. Finish with a plain-language summary of what changed and how to check it once it is live.';
+      }
       return '\n\n---\nThe person approved the plan above. Carry it out now on this branch. Keep the change as small as the plan says, and commit your work. Do not push, open a pull request or deploy: the person sends the draft for review from the page. Do not give them terminal commands to run. Finish with a plain-language summary of what changed and how to check it once it is live.';
     default:
       return '';

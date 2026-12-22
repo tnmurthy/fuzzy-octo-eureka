@@ -42,6 +42,8 @@ module.exports = {
         PORT: '8788',
         DASHBOARD_ENV_FILE: path.join(ROOT, '.env.drisyon'),
       },
+      // Match ArunachalaDashboard: keep detached agent runs alive across restarts.
+      treekill: false,
     },
     {
       ...base,

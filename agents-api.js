@@ -35,6 +35,7 @@ const { resultOf } = require('./followup');
 const { createAgentQueue, rootOf, threadRuns } = require('./agent-queue');
 const { myThreads, mayOpen } = require('./agents-mine');
 const { REQUEST_KINDS, keywordKind, isReadOnlyKind } = require('./request-kinds');
+const { extractPlanSteps, buildSubtaskPrompt } = require('./plan-tasks');
 
 const AGENTS = ['claude', 'hermes', 'codex', 'noop', 'auto'];
 const QUEUE_LABELS = { ready: 'agent:ready', running: 'agent:running', review: 'agent:review', failed: 'agent:failed' };
@@ -421,6 +422,121 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
         .catch(() => sendJson(res, 400, { ok: false, error: 'bad request body' }));
       return true;
     }
+    if (url.pathname === '/api/agents/plan/split' && req.method === 'POST') {
+      // Break a finished plan into subtasks: runs the first selected step now
+      // and either queues the rest sequentially on the same branch (default) or
+      // spawns parallel isolated branches (Expert helper only).
+      if (!isSameSiteJson(req)) { sendJson(res, 403, { ok: false, error: 'cross-site request refused' }); return true; }
+      if (!dispatchRun) { sendJson(res, 503, { ok: false, error: 'run now is not available' }); return true; }
+      readJsonBody(req, 4096)
+        .then(async (b) => {
+          const runs = loadRuns();
+          if (notYours(req, b.runId, runs)) return sendJson(res, 404, NOT_FOUND);
+          const plan = runs.find((r) => r.id === String(b.runId || ''));
+          if (!plan || plan.kind !== 'plan') return sendJson(res, 400, { ok: false, error: 'that is not a plan' });
+          if (plan.status !== 'done') return sendJson(res, 409, { ok: false, error: 'the plan is not finished yet' });
+          if (runs.some((r) => r.parent === plan.id)) return sendJson(res, 409, { ok: false, error: 'this plan already has a newer reply; approve the latest plan' });
+          const j = path.dirname(path.resolve(String(plan.log || ''))) === runsDir ? resultOf(plan) : null;
+          const planText = j && j.result ? String(j.result).slice(0, 8000) : '';
+          if (!planText.trim()) return sendJson(res, 409, { ok: false, error: 'the plan has no text to break into subtasks' });
+          const allSteps = extractPlanSteps(planText);
+          if (allSteps.length < 2) {
+            return sendJson(res, 409, { ok: false, error: 'this plan does not have multiple steps to break apart; use Go ahead instead' });
+          }
+          const picked = Array.isArray(b.steps)
+            ? allSteps.filter((s) => b.steps.map(Number).includes(s.index))
+            : allSteps;
+          if (!picked.length) return sendJson(res, 400, { ok: false, error: 'select at least one subtask to run' });
+          const requestedHelper = helperOf(b.agent);
+          const effectiveHelper = requestedHelper || helperOf(plan.helper) || helperOf(plan.agent) || 'hermes';
+          let mode = b.mode === 'parallel' ? 'parallel' : 'sequential';
+          let modeNote = null;
+          if (mode === 'parallel' && effectiveHelper !== 'claude') {
+            mode = 'sequential';
+            modeNote = 'Free local helper runs one task at a time; subtasks were queued to run in sequence on the same draft.';
+          }
+          if (mode === 'sequential' && picked.length > 1 && !agentQueue) {
+            return sendJson(res, 503, { ok: false, error: 'the message queue is not available' });
+          }
+          const t = agentQueue ? agentQueue.threadOf(plan.id) : null;
+          const root = t && t.runs.length ? t.runs[0] : plan;
+          const request = String(root.task || '').slice(0, 2000);
+          const total = picked.length;
+          const by = actorOf(req);
+          const spawned = [];
+          const queued = [];
+          const failed = [];
+
+          // Step 1 always starts immediately so the thread moves from plan -> change.
+          const first = picked[0];
+          const firstTask = buildSubtaskPrompt({
+            step: first, position: 1, total, request, planText,
+            parallel: mode === 'parallel' && total > 1,
+          });
+          const firstRes = await dispatchRun({
+            followUpOf: plan.id,
+            approvePlan: true,
+            canAsk: true,
+            task: firstTask,
+            ...(requestedHelper ? { switchTo: requestedHelper } : {}),
+          }, { by });
+          if (firstRes.status >= 300) return sendJson(res, firstRes.status, firstRes.body);
+          spawned.push({ index: first.index, title: first.title, runId: firstRes.body.runId, branch: firstRes.body.branch });
+
+          if (mode === 'sequential' && picked.length > 1) {
+            if (agentQueue.markInflight) agentQueue.markInflight(plan.id, firstRes.body.runId);
+            for (let i = 1; i < picked.length; i += 1) {
+              const step = picked[i];
+              const subTask = buildSubtaskPrompt({
+                step, position: i + 1, total, request, planText, parallel: false,
+              });
+              const qRes = agentQueue.add({
+                runId: plan.id,
+                text: subTask,
+                by,
+                ...(requestedHelper ? { helper: requestedHelper } : {}),
+              });
+              if (qRes.ok) queued.push({ index: step.index, title: step.title, itemId: qRes.item.id });
+              else failed.push({ index: step.index, title: step.title, error: qRes.error || 'could not queue' });
+            }
+          } else if (mode === 'parallel' && picked.length > 1) {
+            const stamp = now().toString(36);
+            for (let i = 1; i < picked.length; i += 1) {
+              const step = picked[i];
+              const subTask = buildSubtaskPrompt({
+                step, position: i + 1, total, request, planText, parallel: true,
+              });
+              const pRes = await dispatchRun({
+                followUpOf: plan.id,
+                approvePlan: true,
+                canAsk: true,
+                branchOverride: `agent/run-${stamp}-s${step.index}`,
+                task: subTask,
+                ...(requestedHelper ? { switchTo: requestedHelper } : {}),
+              }, { by });
+              if (pRes.status < 300) {
+                spawned.push({ index: step.index, title: step.title, runId: pRes.body.runId, branch: pRes.body.branch });
+              } else {
+                failed.push({ index: step.index, title: step.title, error: (pRes.body && pRes.body.error) || `HTTP ${pRes.status}` });
+              }
+            }
+          }
+
+          return sendJson(res, 202, {
+            ok: true,
+            runId: firstRes.body.runId,
+            threadId: t ? t.threadId : plan.id,
+            mode,
+            ...(modeNote ? { modeNote } : {}),
+            spawned,
+            queued,
+            queuedCount: queued.length,
+            ...(failed.length ? { failed } : {}),
+          });
+        })
+        .catch(() => sendJson(res, 400, { ok: false, error: 'bad request body' }));
+      return true;
+    }
     if (url.pathname === '/api/agents/mine' && req.method === 'GET') {
       // The Ask page's list: only threads this person started (agents-mine.js).
       // Light on purpose: no GitHub queue, polled every few seconds.
@@ -455,11 +571,13 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
       const marks = recaps ? recaps.milestones(chain) : {};
       const items = chain.map((r) => {
         const j = r.status === 'running' || path.dirname(path.resolve(String(r.log || ''))) !== runsDir ? null : resultOf(r);
+        const answer = j && j.result ? String(j.result).slice(0, 6000) : null;
         return {
           ...slimRun(r, active),
           canFollowUp: Boolean(canFollowUp(r)),
           question: openQuestion(r, answered),
-          answer: j && j.result ? String(j.result).slice(0, 6000) : null,
+          answer,
+          ...(r.kind === 'plan' && r.status === 'done' && answer ? { planSteps: extractPlanSteps(answer) } : {}),
           milestone: marks[r.id] || null,
         };
       });

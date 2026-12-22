@@ -11,6 +11,7 @@
 // command, pattern), never dumped: a Write's file content stays out of the log.
 
 const fs = require('fs');
+const crypto = require('crypto');
 const { createLoopGuard } = require('./loop-guard');
 
 const MAX_TEXT = 300;
@@ -39,6 +40,24 @@ function stamp(now) {
   return now.toTimeString().slice(0, 8);
 }
 
+const EDIT_TOOLS = new Set(['write_file', 'edit_file', 'Write', 'Edit', 'MultiEdit', 'patch', 'str_replace']);
+
+/**
+ * Signature input for loop detection. For edit/write tools, append a short
+ * SHA-256 fingerprint of the content/edit payload so distinct edits to the same
+ * file don't falsely look like an identical oscillation loop (file contents are
+ * never logged).
+ */
+function toolLoopInput(name, input = {}) {
+  const arg = clip(toolArg(input), MAX_ARG);
+  if (!EDIT_TOOLS.has(name) || !input || typeof input !== 'object') return arg;
+  const payload = input.content ?? input.new_string ?? input.new_str ?? input.edits ?? input.patch ?? input.replacement;
+  if (payload == null) return arg;
+  const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const hash = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8);
+  return `${arg}#${hash}`;
+}
+
 /**
  * Tracks tool_use -> tool_result pairs across Claude and Hermes stream-json
  * events and trips when an agent enters a repeated failure or oscillation loop.
@@ -50,7 +69,7 @@ function createStreamLoopTracker({ maxRepeatedFailures = 3, maxOscillations = 4,
 
   function pushTool(id, name, input) {
     if (!name) return;
-    const entry = { name, arg: clip(toolArg(input), MAX_ARG) };
+    const entry = { name, arg: toolLoopInput(name, input) };
     if (id) pending.set(id, entry);
     lastTool = entry;
   }

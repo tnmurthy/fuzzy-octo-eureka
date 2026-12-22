@@ -898,11 +898,17 @@ async function startDispatch(payload, ctx = {}) {
       resolveRepo: (name) => resolveRepoPath(name),
     });
     if (!followUp.ok) return { status: 400, body: { ok: false, error: followUp.error } };
+    const branchOverride =
+      payload.approvePlan === true &&
+      typeof payload.branchOverride === 'string' &&
+      /^[a-zA-Z0-9._/-]+$/.test(payload.branchOverride)
+        ? payload.branchOverride
+        : null;
     payload = {
       ...payload,
       agent: followUp.agent || 'claude',
       repo: followUp.repo,
-      branch: followUp.branch,
+      branch: branchOverride || followUp.branch,
       readOnly: false,
     };
   }
@@ -1035,6 +1041,7 @@ async function startDispatch(payload, ctx = {}) {
       canAsk: payload.canAsk === true && !readOnly,
       by: ctx.by || null,
       kind,
+      isKindFollowUp: Boolean(followUp && !approvePlan),
       helper,
       issueRepo: typeof issueRepo === 'string' ? issueRepo : null,
       issueNumber: typeof issueNumber === 'number' ? issueNumber : null,
@@ -1290,6 +1297,7 @@ function spawnAgentDispatch({
   canAsk = false,
   by = null,
   kind = null,
+  isKindFollowUp = false,
   helper = null,
   issueRepo = null,
   issueNumber = null,
@@ -1338,7 +1346,7 @@ function spawnAgentDispatch({
       // Order: task (its first 160 chars name the run), specialist role, memories.
       fs.writeFileSync(
         promptFile,
-        buildDispatchPrompt(task + requestKinds.kindBlock(kind) + specialists.roleBlock(specialist), memories, {
+        buildDispatchPrompt(task + requestKinds.kindBlock(kind, { followUp: isKindFollowUp }) + specialists.roleBlock(specialist), memories, {
           precompactPreserver,
           runId: effectiveRunId,
           directionLayer,

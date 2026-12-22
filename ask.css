@@ -190,6 +190,16 @@ body { margin: 0; background: var(--bg-primary); color: var(--color-text-main); 
 .ask-make-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ask-make .ask-field { font-size: 0.85rem; padding: 7px 10px; }
 .ask-make select.ask-field { width: auto; }
+.ask-split { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-secondary); }
+.ask-split-head { font-size: 0.82rem; font-weight: 600; color: var(--color-text-muted); margin-bottom: 8px; }
+.ask-split-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.ask-split-item { display: flex; align-items: flex-start; gap: 8px; font-size: 0.86rem; cursor: pointer; }
+.ask-split-item input[type="checkbox"] { margin-top: 3px; flex: none; }
+.ask-split-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ask-split-title { overflow-wrap: anywhere; }
+.ask-split-detail { font-size: 0.78rem; overflow-wrap: anywhere; }
+.ask-split-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ask-split-row select.ask-field { width: auto; font-size: 0.84rem; padding: 7px 10px; }
 @media (max-width: 760px) {
   .ask-tool-gap { display: none; }
   .ask-turn-meta { display: none; }

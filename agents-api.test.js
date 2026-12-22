@@ -708,3 +708,76 @@ test('overview surfaces online eval_score, trajectory_ok, gate_verdict and traje
   assert.equal(o.recent[0].gate_verdict, 'REJECTED');
   assert.deepEqual(o.recent[0].trajectory_flags, ['unverified-edit']);
 });
+
+test('plan/split: breaks a finished plan into sequential subtasks (with inflight guard) or parallel Claude branches', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agents-split-'));
+  const log = path.join(dir, 'p1.log');
+  fs.writeFileSync(path.join(dir, 'p1.hermes.json'), JSON.stringify({
+    result: '## 1. What I will do\n1. **Validate email**: Reject empty strings.\n2. **Show banner**: Render error in UI.\n3. **Add tests**: Cover edge cases.\n\n## 2. What it affects\n- signup.js',
+  }));
+  const runs = [
+    { id: 'p1', by: 'asha@example.com', agent: 'hermes', helper: 'hermes', kind: 'plan', status: 'done', task: 'Fix signup form', log, branch: 'agent/p1', repo: '/r/app', started_at: '2026-12-22T10:00:00Z' },
+  ];
+  const sent = [];
+  let seq = 0;
+  let actor = 'asha@example.com';
+  const api = createAgentsApi({
+    runsFile: path.join(dir, 'runs.jsonl'),
+    stateFile: path.join(dir, 's.json'),
+    queueFile: path.join(dir, 'q.json'),
+    readRuns: () => ({ runs }),
+    capNow: () => ({ used: 0, cap: 10 }),
+    repos: REPOS,
+    github: null,
+    isAdmin: () => false,
+    actorOf: () => actor,
+    now: () => 1700000000000,
+    dispatchRun: async (p) => {
+      sent.push(p);
+      seq += 1;
+      return { status: 202, body: { ok: true, runId: `c${seq}`, branch: p.branchOverride || 'agent/p1' } };
+    },
+  });
+
+  // thread includes parsed planSteps
+  const th = await call(api, { method: 'GET', url: '/api/agents/thread?id=p1' });
+  assert.equal(th.status, 200);
+  assert.equal(th.payload.runs[0].planSteps.length, 3);
+  assert.equal(th.payload.runs[0].planSteps[0].title, 'Validate email');
+
+  // sequential split with hermes (asking for parallel coerces cleanly to sequential)
+  const sp = await call(api, {
+    url: '/api/agents/plan/split',
+    body: { runId: 'p1', steps: [1, 3], mode: 'parallel' },
+  });
+  assert.equal(sp.status, 202);
+  assert.equal(sp.payload.mode, 'sequential');
+  assert.match(sp.payload.modeNote, /one task at a time/);
+  assert.equal(sp.payload.spawned.length, 1);
+  assert.equal(sp.payload.queuedCount, 1);
+  assert.match(sent[0].task, /^Subtask 1\/2: Validate email/);
+  assert.equal(sent[0].approvePlan, true);
+
+  // inflight guard prevents tickQueue from delivering subtask 2 before c1 logs status=running
+  const delivered = await api.tickQueue();
+  assert.deepEqual(delivered, []);
+  const thAfter = await call(api, { method: 'GET', url: '/api/agents/thread?id=p1' });
+  assert.equal(thAfter.payload.queue.length, 1);
+  assert.match(thAfter.payload.queue[0].text, /^Subtask 2\/2: Add tests/);
+
+  // parallel mode with Expert helper (claude) spawns isolated branches
+  const sp2 = await call(api, {
+    url: '/api/agents/plan/split',
+    body: { runId: 'p1', steps: [1, 2], mode: 'parallel', agent: 'claude' },
+  });
+  assert.equal(sp2.status, 202);
+  assert.equal(sp2.payload.mode, 'parallel');
+  assert.equal(sp2.payload.spawned.length, 2);
+  assert.equal(sp2.payload.queuedCount, 0);
+  assert.ok(sent[2].branchOverride && sent[2].branchOverride !== 'agent/p1');
+
+  // owner check
+  actor = 'ravi@example.com';
+  assert.equal((await call(api, { url: '/api/agents/plan/split', body: { runId: 'p1' } })).status, 404);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
