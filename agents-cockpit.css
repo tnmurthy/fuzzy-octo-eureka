@@ -579,7 +579,7 @@
     .toast-x { position:absolute; top:6px; right:6px; background:none; border:0; color:#94a3b8; cursor:pointer; }
     .approvals-box:empty { display: none; }
     .approvals-box { margin-bottom: 12px; }
-    .approvals-title { font-size: 13px; margin: 0 0 6px; color: #b45309; }
+    .approvals-title { font-size: 13px; margin: 0 0 6px; color: #fbbf24; }
     .approval-card { border: 1px solid #f59e0b; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: rgba(245, 158, 11, 0.08); }
     .approval-meta { font-size: 11px; opacity: 0.75; }
     .approval-input { white-space: pre-wrap; word-break: break-all; font-size: 12px; margin: 6px 0; max-height: 160px; overflow: auto; }

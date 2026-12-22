@@ -60,7 +60,8 @@
     .form-row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
     .form-control { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--color-text-main); padding: 8px 12px; border-radius: 6px; font-family: inherit; font-size: 0.85rem; }
     .form-control:focus { outline: none; border-color: var(--status-blue); }
-    .btn { background: var(--status-blue); color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 500; cursor: pointer; transition: opacity 0.2s; font-size: 0.85rem; }
+    .btn { background: var(--status-blue); color: #04111d; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; font-size: 0.85rem; }
+    .btn:focus-visible, .form-control:focus-visible, .btn-danger:focus-visible { outline: 2px solid var(--status-blue); outline-offset: 2px; }
     .btn:hover { opacity: 0.9; }
     .btn-danger { background: rgba(255,82,82,0.15); color: #ff5252; border: 1px solid rgba(255,82,82,0.3); font-size: 0.75rem; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
     .msg-feedback { font-size: 0.82rem; margin-top: 8px; }

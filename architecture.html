@@ -13,22 +13,50 @@
     <style>
       :root {
         --bg-primary: #fafafa;
+        --text-primary: #212121;
+        --text-secondary: #546e7a;
+        --text-subtle: #616161;
+        --card-bg: #ffffff;
+        --chip-bg: #f5f5f5;
+        --chip-border: rgba(0, 0, 0, 0.08);
+        --nav-bg: rgba(255, 255, 255, 0.85);
+        --nav-border: rgba(25, 118, 210, 0.25);
+        --link-color: #1565c0;
         --tier-v-bg: #e3f2fd;
         --tier-iv-bg: #e8f5e9;
         --tier-iii-bg: #fff3e0;
         --tier-ii-bg: #fce4ec;
         --tier-i-bg: #f3e5f5;
+        --tier-v-text: #0d47a1;
+        --tier-iv-text: #2e7d32;
+        --tier-iii-text: #e65100;
+        --tier-ii-text: #880e4f;
+        --tier-i-text: #6a1b9a;
         --pod-color: #1976c2;
       }
 
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg-primary: #1a1a1a;
-          --tier-v-bg: #1e3a5f;
-          --tier-iv-bg: #1e2d1b;
-          --tier-iii-bg: #3d2914;
-          --tier-ii-bg: #3d1829;
-          --tier-i-bg: #2a1a3d;
+          --bg-primary: #11151d;
+          --text-primary: #e8edf5;
+          --text-secondary: #a8b7cc;
+          --text-subtle: #94a3b8;
+          --card-bg: #18202c;
+          --chip-bg: #222c3c;
+          --chip-border: rgba(255, 255, 255, 0.12);
+          --nav-bg: rgba(24, 32, 44, 0.92);
+          --nav-border: rgba(144, 202, 249, 0.25);
+          --link-color: #64b5f6;
+          --tier-v-bg: #162b47;
+          --tier-iv-bg: #182d1e;
+          --tier-iii-bg: #362511;
+          --tier-ii-bg: #361828;
+          --tier-i-bg: #26193b;
+          --tier-v-text: #90caf9;
+          --tier-iv-text: #a5d6a7;
+          --tier-iii-text: #ffcc80;
+          --tier-ii-text: #f48fb1;
+          --tier-i-text: #ce93d8;
         }
       }
 
@@ -41,9 +69,45 @@
       body {
         font-family: 'Segoe UI', system-ui, sans-serif;
         background-color: var(--bg-primary);
-        color: #212121;
+        color: var(--text-primary);
         line-height: 1.6;
         overflow-x: hidden;
+      }
+
+      .portal-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        margin-bottom: 2rem;
+        background: var(--nav-bg);
+        border: 1px solid var(--nav-border);
+        border-radius: 10px;
+      }
+      .portal-nav a {
+        color: var(--link-color);
+        text-decoration: none;
+        font-size: 0.9rem;
+        font-weight: 500;
+        padding: 0.35rem 0.65rem;
+        border-radius: 6px;
+        border: 1px solid transparent;
+      }
+      .portal-nav a:hover,
+      .portal-nav a:focus-visible {
+        border-color: var(--nav-border);
+        background: var(--chip-bg);
+      }
+      .portal-nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      :focus-visible {
+        outline: 2px solid var(--link-color);
+        outline-offset: 2px;
       }
 
       .container {
@@ -72,27 +136,27 @@
       .tier-v {
         --bg: var(--tier-v-bg);
         --border: #90caf9;
-        --text: #0d47a1;
+        --text: var(--tier-v-text);
       }
       .tier-iv {
         --bg: var(--tier-iv-bg);
         --border: #689f38;
-        --text: #2e7d32;
+        --text: var(--tier-iv-text);
       }
       .tier-iii {
         --bg: var(--tier-iii-bg);
         --border: #ffa000;
-        --text: #ef6c00;
+        --text: var(--tier-iii-text);
       }
       .tier-ii {
         --bg: var(--tier-ii-bg);
         --border: #e91e63;
-        --text: #880e4f;
+        --text: var(--tier-ii-text);
       }
       .tier-i {
         --bg: var(--tier-i-bg);
         --border: #b388ff;
-        --text: #6a1b9a;
+        --text: var(--tier-i-text);
       }
 
       .tier-header {
@@ -110,7 +174,7 @@
         margin-bottom: 0.5rem;
       }
       .tier-header p {
-        color: #546e7a;
+        color: var(--text-secondary);
         font-style: italic;
       }
 
@@ -121,10 +185,11 @@
       }
 
       .pod {
-        background: white;
+        background: var(--card-bg);
+        color: var(--text-primary);
         border-radius: 12px;
         padding: 2rem;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.16);
         border-top: 3px solid var(--border);
       }
 
@@ -140,7 +205,9 @@
       }
       .tech-chip {
         display: inline-block;
-        background: #f5f5f5;
+        background: var(--chip-bg);
+        color: var(--text-primary);
+        border: 1px solid var(--chip-border);
         padding: 4px 12px;
         border-radius: 4px;
         margin-right: 0.5rem;
@@ -151,7 +218,7 @@
       .flow-arrow {
         text-align: center;
         padding: 2rem 0;
-        color: #616161;
+        color: var(--text-subtle);
         font-size: 1.2rem;
       }
       .connector svg {
@@ -167,11 +234,12 @@
         margin-top: 3rem;
       }
       .metric-card {
-        background: white;
+        background: var(--card-bg);
+        color: var(--text-primary);
         border-radius: 8px;
         padding: 2rem;
         border-left: 4px solid #1976c2;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14);
       }
 
       @media (max-width: 768px) {
@@ -186,13 +254,23 @@
   </head>
   <body>
     <div class="container">
+      <nav class="portal-nav" aria-label="Portal Navigation">
+        <a href="/">← Operations Dashboard</a>
+        <div class="portal-nav-links">
+          <a href="/agents">Ask Helper</a>
+          <a href="/agents/ops">Agents Studio</a>
+          <a href="/cockpit">Cockpit</a>
+          <a href="/context">Context</a>
+          <a href="/wiki">Wiki</a>
+        </div>
+      </nav>
       <header>
         <h1>Fuzzy Octo Eureka</h1>
-        <p style="color: #78909c; font-size: 1.2rem">
+        <p style="color: var(--text-secondary); font-size: 1.2rem">
           Arunachala Operations Center — Multi-Portal Agentic AI Architecture
         </p>
-        <p style="margin-top: 0.5rem; color: #616161">
-          Hosted via Cloudflare Tunnel at team.mytestbed.tech & drisyon.mytestbed.tech
+        <p style="margin-top: 0.5rem; color: var(--text-subtle)">
+          Hosted via Cloudflare Tunnel at team.mytestbed.tech &amp; drisyon.mytestbed.tech
         </p>
       </header>
 
@@ -514,29 +592,38 @@
         <div
           style="margin-top: 3rem; background: var(--tier-i-bg); padding: 2rem; border-radius: 12px"
         >
-          <h3 style="color: #6a1b9a; margin-top: 0">System Access Points</h3>
+          <h3 style="color: var(--tier-i-text); margin-top: 0">System Access Points</h3>
           <p style="margin-top: 0.8rem">
             This architecture document is hosted at:<br />
-            <a href="https://team.mytestbed.tech" style="color: #1565c0; text-decoration: none"
-              >🔗 team.mytestbed.tech</a
+            <a href="/" style="color: var(--link-color); text-decoration: none"
+              >Operations Dashboard</a
             >
             |
-            <a href="https://drisyon.mytestbed.tech" style="color: #8e24aa; text-decoration: none"
-              >🔗 drisyon.mytestbed.tech</a
+            <a href="https://team.mytestbed.tech" style="color: var(--tier-v-text); text-decoration: none"
+              >team.mytestbed.tech</a
             >
             |
-            <a href="https://canvas.mytestbed.tech" style="color: #00968f; text-decoration: none"
-              >🔗 canvas.mytestbed.tech</a
+            <a href="https://drisyon.mytestbed.tech" style="color: var(--tier-i-text); text-decoration: none"
+              >drisyon.mytestbed.tech</a
+            >
+            |
+            <a href="https://canvas.mytestbed.tech" style="color: var(--link-color); text-decoration: none"
+              >canvas.mytestbed.tech</a
             >
           </p>
         </div>
 
         <h2 style="margin-top: 3rem">Architecture Hierarchy Visualization</h2>
-        <div style="text-align: center; font-family: monospace; white-space: pre">
+        <div
+          role="region"
+          aria-label="Five-tier architecture hierarchy diagram"
+          style="text-align: center; font-family: monospace; white-space: pre; overflow-x: auto"
+        >
           <span
             style="
               display: inline-block;
-              background: #e3f2fd;
+              background: var(--tier-v-bg);
+              color: var(--tier-v-text);
               padding: 0.5rem 1rem;
               border-radius: 6px;
             "
@@ -547,7 +634,8 @@
           <span
             style="
               display: inline-block;
-              background: #e8f5e9;
+              background: var(--tier-iv-bg);
+              color: var(--tier-iv-text);
               padding: 0.5rem 1rem;
               border-radius: 6px;
             "
@@ -558,7 +646,8 @@
           <span
             style="
               display: inline-block;
-              background: #fff3e0;
+              background: var(--tier-iii-bg);
+              color: var(--tier-iii-text);
               padding: 0.5rem 1rem;
               border-radius: 6px;
             "
@@ -569,7 +658,8 @@
           <span
             style="
               display: inline-block;
-              background: #fce4ec;
+              background: var(--tier-ii-bg);
+              color: var(--tier-ii-text);
               padding: 0.5rem 1rem;
               border-radius: 6px;
             "
@@ -580,13 +670,14 @@
           <span
             style="
               display: inline-block;
-              background: #f3e5f5;
+              background: var(--tier-i-bg);
+              color: var(--tier-i-text);
               padding: 0.5rem 1rem;
               border-radius: 6px;
             "
             >Tier I</span
           >
-          &emsp;Outcomes & Metrics (Observation)
+          &emsp;Outcomes &amp; Metrics (Observation)
         </div>
       </section>
 

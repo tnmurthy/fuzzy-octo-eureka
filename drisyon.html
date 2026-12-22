@@ -70,11 +70,10 @@
         </select>
       </div>
 
-      <!-- Navigation Links -->
+      <!-- Navigation Links (client-safe only; avoid leaking internal Arunachala ops pages) -->
       <div class="hidden md:flex items-center gap-2">
-        <a href="/onboarding" class="px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs font-semibold flex items-center gap-1.5 transition">🚀 Onboarding</a>
-        <a href="/agents" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition">🤖 Agents Studio</a>
-        <a href="/context" class="px-3 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition">🧠 Context</a>
+        <a href="/agents" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition">💬 Ask Helper</a>
+        <a href="/logout" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">Sign Out</a>
       </div>
     </div>
 
@@ -253,15 +252,34 @@
     let currentInvoicingData = null;
 
     async function loadClientData(clientKey = 'telangana-live') {
+      const container = document.getElementById('deliverables-container');
       try {
         const res = await fetch(`/api/invoicing/summary?client=${encodeURIComponent(clientKey)}`);
-        const data = await res.json();
-        if (data.ok) {
-          currentInvoicingData = data;
-          renderClientData(data);
+        if (res.status === 401) {
+          window.location.href = `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`;
+          return;
         }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Could not load invoicing summary');
+        currentInvoicingData = data;
+        renderClientData(data);
       } catch (err) {
         console.error('Failed to load invoicing data:', err);
+        if (container) {
+          container.innerHTML = '';
+          const box = document.createElement('div');
+          box.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 text-xs text-rose-200 font-mono text-center space-y-2';
+          const msg = document.createElement('div');
+          msg.textContent = `Could not load verified deliverables (${err.message || 'network error'}).`;
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-[11px]';
+          retry.textContent = 'Retry';
+          retry.addEventListener('click', () => loadClientData(clientKey));
+          box.append(msg, retry);
+          container.appendChild(box);
+        }
       }
     }
 
@@ -328,40 +346,48 @@
       if (sel) loadClientData(sel.value);
     }
 
-    function authorizeMilestoneSettlement() {
+    function showPortalNotice(tone, title, detail) {
       const resultBox = document.getElementById('settlement-result');
-      const btn = document.getElementById('btn-authorize');
-      if (btn) btn.disabled = true;
+      if (!resultBox) return;
+      resultBox.innerHTML = '';
+      const styles =
+        tone === 'error'
+          ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+          : 'bg-amber-950/50 border-amber-500/40 text-amber-200';
+      const card = document.createElement('div');
+      card.className = `p-3 rounded-lg border space-y-1 ${styles}`;
+      const heading = document.createElement('div');
+      heading.className = 'font-bold';
+      heading.textContent = title;
+      const body = document.createElement('div');
+      body.className = 'text-[11px] text-slate-300';
+      body.textContent = detail;
+      card.append(heading, body);
+      resultBox.appendChild(card);
+    }
 
-      if (resultBox) {
-        resultBox.innerHTML = '<span class="text-cyan-400">Verifying cryptographic signature &amp; ReBAC permissions...</span>';
-      }
-
-      setTimeout(() => {
-        if (resultBox) {
-          resultBox.innerHTML = `
-            <div class="p-3 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 space-y-1">
-              <div class="font-bold flex items-center justify-center gap-1.5">
-                <span>✓</span> Milestone Balance Released
-              </div>
-              <div class="text-[10px] text-slate-400">Signature: SHA-256:8f41...d92b | Settled via Bank Wire / USDC</div>
-            </div>
-          `;
-        }
-        document.getElementById('inv-balance').textContent = '$0.00 USD (Settled)';
-        document.getElementById('inv-status').textContent = 'Paid in Full (Verified)';
-      }, 1200);
+    function authorizeMilestoneSettlement() {
+      showPortalNotice(
+        'info',
+        'Manual sign-off required',
+        'Automated milestone settlement is not wired to a payment rail yet. Please confirm release with your delivery lead.'
+      );
     }
 
     function requestEngineeringRevision() {
-      const note = prompt('Please specify the scope clarification or deliverable query:');
-      if (note) {
-        alert('Your engineering directive has been routed directly to the Technical Lead for review.');
-      }
+      showPortalNotice(
+        'info',
+        'Scope clarification',
+        'Please send your revision note to your Drisyon delivery lead or post it in Ask Helper.'
+      );
     }
 
     function downloadSOWSummary() {
-      alert('Downloading Signed SOW Agreement (PDF with cryptographic audit hash)...');
+      showPortalNotice(
+        'info',
+        'SOW PDF unavailable here',
+        'Signed SOW downloads are not yet enabled in this portal. Request a copy from your delivery lead.'
+      );
     }
 
     function scrollToSettlement() {
