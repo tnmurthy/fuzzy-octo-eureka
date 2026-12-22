@@ -82,6 +82,7 @@ const { promptWriteRefusal } = require('./prompt-write-guard');
 const { recordRunReflection } = require('./task-reflection');
 const { auditDiff } = require('./code-auditor');
 const { createCohortCandidates } = require('./cohort-candidates');
+const opsInsights = require('./ops-insights');
 const evalsLabApi = require('./evals-lab-api').createEvalsLabApi({
   nightlyDir: path.join(DASHBOARD_DIR, 'logs', 'eval-nightly'),
 });
@@ -2075,6 +2076,107 @@ function handleRequest(req, res) {
   }
   if (req.url.startsWith('/api/eval/lab/')) {
     if (evalsLabApi.handle(req, res, { sendJson, readJsonBody })) return;
+  }
+  if (req.url.startsWith('/api/insights/')) {
+    if (req.url === '/api/insights/inbox' && req.method === 'GET') {
+      const runs = readRuns(RUNS_FILE, 500).runs || [];
+      const cap = checkDispatchCap({
+        agent: 'claude',
+        runs,
+        pending: pendingPaidRuns,
+        cap: dispatchSettings.cap(),
+      });
+      const repos = repoRegistry.list().map((r) => ({ name: r.name, path: r.path, exists: r.exists }));
+      return sendJson(
+        res,
+        200,
+        opsInsights.buildActionInbox({
+          runs,
+          memories: memory.episodicMemory || [],
+          repos,
+          cap,
+          existingAntidotes: memory.antidotes || [],
+        })
+      );
+    }
+    if (!isSameSiteJson(req)) {
+      return sendJson(res, 403, { ok: false, error: 'cross-site request refused' });
+    }
+    if (!isAdmin(req)) {
+      return sendJson(res, 403, { ok: false, error: 'admin only' });
+    }
+    if (req.url === '/api/insights/approve-antidote' && req.method === 'POST') {
+      return readJsonBody(req, 16 * 1024)
+        .then((b) => {
+          const pattern = String((b && b.pattern) || '').trim().slice(0, 200);
+          const antidote = String((b && b.antidote) || '').trim().slice(0, 600);
+          const repo = String((b && b.repo) || 'general').trim().slice(0, 80);
+          const runId = String((b && b.runId) || '').trim().slice(0, 100);
+          if (!pattern || !antidote) return sendJson(res, 400, { ok: false, error: 'pattern and antidote are required' });
+          const entry = {
+            id: `ANT-${Date.now().toString(36).toUpperCase()}`,
+            runId: runId || null,
+            pattern,
+            symptom: String((b && b.symptom) || pattern).slice(0, 200),
+            antidote,
+            scope: Array.isArray(b && b.scope) ? b.scope.slice(0, 6).map(String) : [repo],
+            createdAt: new Date().toISOString(),
+          };
+          memory.antidotes.push(entry);
+          memory.storeMemory({
+            title: `Antidote: ${pattern}`,
+            content: `${entry.symptom}\n\nAntidote: ${antidote}`,
+            category: 'antidote',
+            projectId: repo,
+            tenantId: IS_DRISYON_PORTAL ? 'tenant:drisyon_core' : 'tenant:default',
+            tags: ['antidote', 'approved', repo],
+          });
+          return sendJson(res, 201, { ok: true, antidote: entry });
+        })
+        .catch(() => sendJson(res, 400, { ok: false, error: 'bad request body' }));
+    }
+    if (req.url === '/api/insights/dedupe-apply' && req.method === 'POST') {
+      const before = memory.episodicMemory || [];
+      const resDedupe = opsInsights.computeDuplicateGroups(before);
+      if (!resDedupe.removedCount) {
+        return sendJson(res, 200, { ok: true, removedCount: 0, remaining: before.length });
+      }
+      let backup = null;
+      try {
+        backup = `${memory.storagePath}.bak-${Date.now()}`;
+        fs.copyFileSync(memory.storagePath, backup);
+      } catch (_) {
+        backup = null;
+      }
+      memory.episodicMemory = resDedupe.kept;
+      memory.saveToDisk();
+      return sendJson(res, 200, {
+        ok: true,
+        removedCount: resDedupe.removedCount,
+        remaining: resDedupe.kept.length,
+        groups: resDedupe.groups,
+        backup: backup ? path.basename(backup) : null,
+      });
+    }
+    if (req.url === '/api/insights/index-repo' && req.method === 'POST') {
+      return readJsonBody(req, 4096)
+        .then((b) => {
+          const repoName = String((b && b.repo) || '').trim();
+          if (!/^[a-zA-Z0-9._-]+$/.test(repoName)) {
+            return sendJson(res, 400, { ok: false, error: 'invalid repo name' });
+          }
+          const repoPath = IS_DRISYON_PORTAL ? repoRegistry.resolve(repoName) : resolveRepoPath(repoName);
+          const draft = opsInsights.draftRepoIndex({ repoName, repoPath });
+          if (!draft) return sendJson(res, 404, { ok: false, error: `repo path not found: ${repoName}` });
+          const stored = memory.storeMemory({
+            ...draft,
+            tenantId: IS_DRISYON_PORTAL ? 'tenant:drisyon_core' : 'tenant:default',
+          });
+          return sendJson(res, 201, { ok: true, memory: stored });
+        })
+        .catch(() => sendJson(res, 400, { ok: false, error: 'bad request body' }));
+    }
+    return sendJson(res, 404, { ok: false, error: 'unknown insights endpoint' });
   }
   if (req.url.startsWith('/api/freefall')) {
     if (freefallBridge.handle(req, res, { sendJson, readJsonBody })) return;
