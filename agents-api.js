@@ -751,6 +751,7 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
             agent, repo: String(b.repo || ''), task, specialist: b.specialist || null,
             branch: `agent/run-${now().toString(36)}`, canAsk: true, ...(b.level ? { level: String(b.level) } : {}),
             ...(b.kind ? { kind: b.kind } : {}),
+            ...(b.taskId ? { taskId: String(b.taskId).trim().slice(0, 100) } : {}),
           }, { by: actorOf(req) });
           if (r.status < 300 && recommender) recommender.invalidate();
           return sendJson(res, r.status, r.body);

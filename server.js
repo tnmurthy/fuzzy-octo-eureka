@@ -127,6 +127,7 @@ const teamStore = require('./team-store').createTeamStore(process.env, {
 });
 if (teamStore) teamStore.start();
 const { parseTasksMd, resolveTasksFile, addLocalTask, moveLocalTask } = require('./tasks-md');
+const { attachRunsToColumns, unlinkedRunsSummary } = require('./task-links');
 const { validateDispatchSafety } = require('./safety-filter');
 const { checkDispatchCap, parseCap } = require('./dispatch-cap');
 const { buildContextView } = require('./context-view');
@@ -653,22 +654,34 @@ function recordTaskTransitionAudit(taskId, task, newStatus, actor) {
 // team board can't be reached, the read-only 04_internal/TASKS.md.
 function handleTasks(req, res) {
   const tasksFile = resolveTasksFile(DASHBOARD_DIR);
+  const enrichColumns = (columns) => {
+    let runs = [];
+    try {
+      runs = readRuns(RUNS_FILE, 500).runs || [];
+    } catch (_) {
+      runs = [];
+    }
+    const enriched = attachRunsToColumns(columns, runs);
+    return { columns: enriched, unlinkedRuns: unlinkedRunsSummary(runs, enriched, 12) };
+  };
   const readLocal = (note) => {
     fs.readFile(tasksFile, 'utf8', (err, data) => {
       if (err) {
+        const empty = enrichColumns({ backlog: [], in_progress: [], done: [] });
         return sendJson(res, 200, {
           ok: false,
           error: 'TASKS.md not found',
-          columns: { backlog: [], in_progress: [], done: [] },
+          ...empty,
         });
       }
       try {
+        const enriched = enrichColumns(parseTasksMd(data));
         sendJson(res, 200, {
           ok: true,
           source: 'local',
           file: tasksFile,
           ...(note ? { note } : {}),
-          columns: parseTasksMd(data),
+          ...enriched,
         });
       } catch (e) {
         sendJson(res, 500, { ok: false, error: e.message });
@@ -703,7 +716,7 @@ function handleTasks(req, res) {
       if (!teamStore) return readLocal();
       teamStore
         .teamTasks()
-        .then((body) => sendJson(res, 200, body))
+        .then((body) => sendJson(res, 200, { ...body, ...enrichColumns(body.columns || {}) }))
         .catch((err) => readLocal(`team board unavailable: ${err.message}`));
       return;
     }
@@ -740,7 +753,8 @@ function handleTasks(req, res) {
         if (!validateStatus(input.status))
           return sendJson(res, 400, {
             ok: false,
-            error: 'status must be backlog, in_progress or done',
+            error:
+              'status must be one of: intake, planning, in_execution, verification, human_review, done, backlog, in_progress',
           });
         // run_id: optional, Supabase-backed board only (local TASKS.md has
         // no equivalent field). Omit it to leave an existing run_id as is.
@@ -2309,15 +2323,41 @@ function handleRequest(req, res) {
               dispatchWarning = safetyCheck.error;
             } else {
               const branch = `${agentKey}/${taskInfo.targetAgent}-${Date.now().toString(36)}`;
-              dispatchPromise = spawnAgentDispatch({
-                agent: taskInfo.targetAgent,
-                repo: targetRepo,
-                repoPath: targetRepoPath,
-                branch,
-                task: taskInfo.task,
-                by: actorOf(req),
-              })
-                .then((dispatchRes) => {
+              // Create the Kanban card first so we can link its taskId directly on the run.
+              const tasksFile = resolveTasksFile(DASHBOARD_DIR);
+              const taskObj = {
+                title: taskInfo.task,
+                project: targetRepo,
+                owner: taskInfo.targetAgent,
+                status: 'in_execution',
+                decision: 'autonomous',
+              };
+              const cardPromise = teamStore
+                ? teamStore.createTask(taskObj).catch((err) => {
+                    console.error('Failed to create Supabase task for chat dispatch:', err.message);
+                    return null;
+                  })
+                : Promise.resolve().then(() => {
+                    try {
+                      return addLocalTask(tasksFile, taskObj);
+                    } catch (err) {
+                      console.error('Failed to create local task for chat dispatch:', err.message);
+                      return null;
+                    }
+                  });
+              dispatchPromise = cardPromise
+                .then((createdTask) =>
+                  spawnAgentDispatch({
+                    agent: taskInfo.targetAgent,
+                    repo: targetRepo,
+                    repoPath: targetRepoPath,
+                    branch,
+                    task: taskInfo.task,
+                    taskId: createdTask && createdTask.id ? String(createdTask.id) : null,
+                    by: actorOf(req),
+                  }).then((dispatchRes) => ({ dispatchRes, createdTask }))
+                )
+                .then(({ dispatchRes, createdTask }) => {
                   // Record in episodic memory
                   try {
                     memory.storeMemory({
@@ -2331,22 +2371,11 @@ function handleRequest(req, res) {
                     });
                   } catch (_) {}
 
-                  // Record in task board (TASKS.md / teamStore)
-                  try {
-                    const tasksFile = resolveTasksFile(DASHBOARD_DIR);
-                    const taskObj = {
-                      title: taskInfo.task,
-                      project: targetRepo,
-                      owner: taskInfo.targetAgent,
-                      status: 'in_execution',
-                      decision: 'autonomous',
-                    };
-                    if (teamStore) {
-                      teamStore.createTask(taskObj).catch(() => {});
-                    } else {
-                      addLocalTask(tasksFile, taskObj);
-                    }
-                  } catch (_) {}
+                  if (teamStore && createdTask && createdTask.id && dispatchRes && dispatchRes.runId) {
+                    teamStore.moveTask(createdTask.id, 'in_execution', dispatchRes.runId).catch((err) => {
+                      console.error('Failed to attach run_id to Supabase task:', err.message);
+                    });
+                  }
 
                   return dispatchRes;
                 })
