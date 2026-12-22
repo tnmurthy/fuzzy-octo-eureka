@@ -345,6 +345,7 @@ function serveStaticFile(req, res) {
   if (urlPath === '/agents' || urlPath === '/agents/ask') urlPath = '/ask.html';
   if (urlPath === '/agents/ops') urlPath = '/agents.html';
   if (urlPath === '/context') urlPath = '/context.html';
+  if (urlPath === '/architecture') urlPath = '/architecture.html';
   if (urlPath === '/cockpit') urlPath = '/cockpit.html';
   if (urlPath === '/onboarding' || urlPath === '/welcome') urlPath = '/onboarding.html';
 

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fuzzy Octo Eureka - System Architecture</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231976c2' width='100' height='100'/><text x='50' y='65' font-family='monospace' text-anchor='middle'>∞</text></svg>"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <style>
+      :root {
+        --bg-primary: #fafafa;
+        --tier-v-bg: #e3f2fd;
+        --tier-iv-bg: #e8f5e9;
+        --tier-iii-bg: #fff3e0;
+        --tier-ii-bg: #fce4ec;
+        --tier-i-bg: #f3e5f5;
+        --pod-color: #1976c2;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg-primary: #1a1a1a;
+          --tier-v-bg: #1e3a5f;
+          --tier-iv-bg: #1e2d1b;
+          --tier-iii-bg: #3d2914;
+          --tier-ii-bg: #3d1829;
+          --tier-i-bg: #2a1a3d;
+        }
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background-color: var(--bg-primary);
+        color: #212121;
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+      }
+      header {
+        text-align: center;
+        padding-bottom: 3rem;
+        border-bottom: 2px solid #1976c2;
+        margin-bottom: 3rem;
+      }
+      h1 {
+        font-size: 3.5rem;
+        color: #1976c2;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .tier-section {
+        padding: 3rem 0;
+        margin-bottom: 2rem;
+        position: relative;
+      }
+
+      .tier-v {
+        --bg: var(--tier-v-bg);
+        --border: #90caf9;
+        --text: #0d47a1;
+      }
+      .tier-iv {
+        --bg: var(--tier-iv-bg);
+        --border: #689f38;
+        --text: #2e7d32;
+      }
+      .tier-iii {
+        --bg: var(--tier-iii-bg);
+        --border: #ffa000;
+        --text: #ef6c00;
+      }
+      .tier-ii {
+        --bg: var(--tier-ii-bg);
+        --border: #e91e63;
+        --text: #880e4f;
+      }
+      .tier-i {
+        --bg: var(--tier-i-bg);
+        --border: #b388ff;
+        --text: #6a1b9a;
+      }
+
+      .tier-header {
+        background: var(--bg);
+        border-left: 6px solid var(--border);
+        padding: 2rem;
+        border-radius: 0 12px 12px 0;
+        position: relative;
+        margin-bottom: 2rem;
+      }
+
+      .tier-header h2 {
+        font-size: 2rem;
+        color: var(--text);
+        margin-bottom: 0.5rem;
+      }
+      .tier-header p {
+        color: #546e7a;
+        font-style: italic;
+      }
+
+      .pod-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 2rem;
+      }
+
+      .pod {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        border-top: 3px solid var(--border);
+      }
+
+      .pod-title {
+        font-size: 1.5rem;
+        color: var(--text);
+        font-weight: bold;
+        margin-bottom: 1rem;
+      }
+      .pod-description {
+        font-size: 0.95rem;
+        line-height: 1.7;
+      }
+      .tech-chip {
+        display: inline-block;
+        background: #f5f5f5;
+        padding: 4px 12px;
+        border-radius: 4px;
+        margin-right: 0.5rem;
+        margin-bottom: 0.25rem;
+        font-size: 0.85rem;
+      }
+
+      .flow-arrow {
+        text-align: center;
+        padding: 2rem 0;
+        color: #616161;
+        font-size: 1.2rem;
+      }
+      .connector svg {
+        width: 30px;
+        height: 20px;
+        fill: currentColor;
+      }
+
+      /* Metrics Row */
+      .metrics-row {
+        display: grid;
+        gap: 2rem;
+        margin-top: 3rem;
+      }
+      .metric-card {
+        background: white;
+        border-radius: 8px;
+        padding: 2rem;
+        border-left: 4px solid #1976c2;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+      }
+
+      @media (max-width: 768px) {
+        h1 {
+          font-size: 2rem;
+        }
+        .tier-header {
+          padding: 1.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Fuzzy Octo Eureka</h1>
+        <p style="color: #78909c; font-size: 1.2rem">
+          Arunachala Operations Center — Multi-Portal Agentic AI Architecture
+        </p>
+        <p style="margin-top: 0.5rem; color: #616161">
+          Hosted via Cloudflare Tunnel at team.mytestbed.tech & drisyon.mytestbed.tech
+        </p>
+      </header>
+
+      <!-- TIER V -->
+      <section class="tier-section tier-v">
+        <div class="tier-header">
+          <h2>Tier V — Core Outcomes</h2>
+          <p>Strategic Intent Layer: High-level outcomes driving system behavior</p>
+        </div>
+
+        <div class="pod-grid">
+          <div class="pod">
+            <div class="pod-title">Continuous Intelligence Loop</div>
+            <div class="pod-description">
+              Real-time system health monitoring, anomaly detection, self-healing dispatch.<br />
+              Probes CPU, GPU, TCP streams and triggers automatic recovery when thresholds breached.
+            </div>
+            <div style="margin-top: 1rem">
+              <span class="tech-chip">arunachala-telemetry-daemon</span>
+              <span class="tech-chip">PM2 monitoring</span>
+              <span class="tech-chip">CPU/GPU probes</span>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title">Agentic Work Queue</div>
+            <div class="pod-description">
+              GitHub issue triage → agent dispatch → PR generation → review → merge.<br />
+              Automated work queue for hermes/claude agents with two-pass quality review.
+            </div>
+            <div style="margin-top: 1rem">
+              <span class="tech-chip">issue-poller.js</span>
+              <span class="tech-chip">hermes agent (gemma4:12b)</span>
+              <span class="tech-chip">two-pass review</span>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title">Multi-Portal Authentication</div>
+            <div class="pod-description">
+              JWT validation with Cloudflare Access, tenant isolation, RBAC policy enforcement.<br />
+              Supports team.mytestbed.tech (sriad) and drisyon.mytestbed.tech (drisyon) tenants.
+            </div>
+            <div style="margin-top: 1rem">
+              <span class="tech-chip">access-auth.js</span>
+              <span class="tech-chip">JWT verifier</span>
+              <span class="tech-chip">RBAC engine</span>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title">Cross-Domain Telemetry</div>
+            <div class="pod-description">
+              Cross-service metrics aggregation, CPU/GPU monitoring, TCP stream analysis.<br />
+              Unified view of system health across all operational domains.
+            </div>
+            <div style="margin-top: 1rem">
+              <span class="tech-chip">telemetry-aggregator</span>
+              <span class="tech-chip">metric-collector</span>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title">DevOps Bridge Fabric</div>
+            <div class="pod-description">
+              Container lifecycle management, SSH tunneling, deployment automation.<br />
+              Connects portals to OpenHands sandbox environment for code execution.
+            </div>
+            <div style="margin-top: 1rem">
+              <span class="tech-chip">canvas-gate.js</span>
+              <span class="tech-chip">docker-sandbox</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 10 20"><path d="M0,0 L5,-3 L10,0" fill="currentColor" /></svg>
+          <strong>Vertical Flow ↓</strong>
+          <svg viewBox="0 0 10 20"><path d="M0,17 L5,20 L10,17" fill="currentColor" /></svg>
+        </div>
+      </section>
+
+      <!-- TIER IV -->
+      <section class="tier-section tier-iv">
+        <div class="tier-header">
+          <h2>Tier IV — Functional Domains</h2>
+          <p>Process Layer: Service-level domains organized by function</p>
+        </div>
+
+        <div class="pod-grid">
+          <div class="pod">
+            <div class="pod-title" style="color: #1976c2">Domain A: Intelligence Services</div>
+            <div style="background: var(--tier-iv-bg); padding: 1.5rem; border-radius: 8px">
+              <p>
+                <strong>ArunachalaTelemetry:</strong> Real-time CPU/GPU/TCP metrics collection via
+                daemon process.
+              </p>
+              <p style="margin-top: 0.5rem"><em>Probes every 5 minutes</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title" style="color: #1976c2">Domain B: Portal Services</div>
+            <div style="background: var(--tier-iv-bg); padding: 1.5rem; border-radius: 8px">
+              <p>
+                <strong>ArunachalaDashboard (Port 8787):</strong> Team access portal with Access JWT
+                validation.
+              </p>
+              <p style="margin-top: 0.5rem"><em>Host: team.mytestbed.tech</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title" style="color: #1976c2">Domain C: Agentic Gateway Services</div>
+            <div style="background: var(--tier-iv-bg); padding: 1.5rem; border-radius: 8px">
+              <p>
+                <strong>CanvasGate (Port 3001):</strong> OpenHands bridge with JWT re-verification
+                on each request.
+              </p>
+              <p style="margin-top: 0.5rem"><em>Host: canvas.mytestbed.tech</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title" style="color: #1976c2">Domain D: Cross-Domain Integration</div>
+            <div style="background: var(--tier-iv-bg); padding: 1.5rem; border-radius: 8px">
+              <p>
+                <strong>Meilisearch (Port 7700):</strong> Instant search with geo-fencing and typo
+                tolerance.
+              </p>
+              <p style="margin-top: 0.5rem"><em>Host: search.mytestbed.tech</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <div class="pod-title" style="color: #1976c2">Domain E: Orchestration Bridge</div>
+            <div style="background: var(--tier-iv-bg); padding: 1.5rem; border-radius: 8px">
+              <p>
+                <strong>OpenHands Sandbox:</strong> Docker container execution environment bound to
+                port 3001.
+              </p>
+              <p style="margin-top: 0.5rem"><em>Docker OrbStack runtime</em></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 10 20"><path d="M0,0 L5,-3 L10,0" fill="currentColor" /></svg>
+          <strong>Vertical Flow ↓</strong>
+          <svg viewBox="0 0 10 20"><path d="M0,17 L5,20 L10,17" fill="currentColor" /></svg>
+        </div>
+      </section>
+
+      <!-- TIER III -->
+      <section class="tier-section tier-iii">
+        <div class="tier-header">
+          <h2>Tier III — Core Components</h2>
+          <p>Capability Layer: Concrete implementations providing system capabilities</p>
+        </div>
+
+        <div class="pod-grid">
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 1: Telemetry Brain</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p>
+                <strong>Telemetry Brain:</strong> Aggregates CPU, GPU, and TCP metrics from probes.
+              </p>
+              <p style="margin-top: 0.5rem"><em>File: telemetry.json</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 2: Issue Pipeline</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>Issue Pipeline:</strong> GitHub→hermes workflow for agent dispatches.</p>
+              <p style="margin-top: 0.5rem"><em>File: orchestration/issue-poller.js</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 3: JWT Auth Chain</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>JWT Auth Chain:</strong> RS256 signature verification against JWKS.</p>
+              <p style="margin-top: 0.5rem"><em>File: access-auth.js</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 4: Tenant Isolation</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>Tenant Isolation Layer:</strong> Postgres RLS + RBAC policies.</p>
+              <p style="margin-top: 0.5rem"><em>Migration: 20261117000000</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 5: DevOps Bridge</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>DevOps Bridge:</strong> Mounts Docker socket for OpenHands sandbox.</p>
+              <p style="margin-top: 0.5rem"><em>File: canvas-gate.js</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #2e7d32">Component Group 6: Meilisearch Index</h3>
+            <div style="background: var(--tier-iii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>Meilisearch Index:</strong> Full-text search with geo-filtering.</p>
+              <p style="margin-top: 0.5rem"><em>Docker container at port 7700</em></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 10 20"><path d="M0,0 L5,-3 L10,0" fill="currentColor" /></svg>
+          <strong>Vertical Flow ↓</strong>
+          <svg viewBox="0 0 10 20"><path d="M0,17 L5,20 L10,17" fill="currentColor" /></svg>
+        </div>
+      </section>
+
+      <!-- TIER II -->
+      <section class="tier-section tier-ii">
+        <div class="tier-header">
+          <h2>Tier II — Process Orchestration</h2>
+          <p>Coordination Layer: Runtime coordination and state management across domains</p>
+        </div>
+
+        <div class="pod-grid">
+          <div class="pod">
+            <h3 style="color: #e91e63">PM2 Supervision Layer</h3>
+            <div style="background: var(--tier-ii-bg); padding: 1rem; border-radius: 8px">
+              <p>Backs all PM2 services with automatic restart and process management.</p>
+              <p style="margin-top: 0.5rem">
+                <em>Services: ArunachalaDashboard, DrisyonDashboard, IssuePoller</em>
+              </p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #e91e63">Cross-Domain Bridge</h3>
+            <div style="background: var(--tier-ii-bg); padding: 1rem; border-radius: 8px">
+              <p>Syncs state between local files and Supabase for team persistence.</p>
+              <p style="margin-top: 0.5rem"><em>Sync interval: 30 seconds</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #e91e63">State Persistence (run-sync)</h3>
+            <div style="background: var(--tier-ii-bg); padding: 1rem; border-radius: 8px">
+              <p><strong>run-sync daemon:</strong> Upserts agent runs to Supabase.</p>
+              <p style="margin-top: 0.5rem"><em>Files: arunachala_agent_runs table</em></p>
+            </div>
+          </div>
+
+          <div class="pod">
+            <h3 style="color: #e91e63">JWT Policy Enforcement</h3>
+            <div style="background: var(--tier-ii-bg); padding: 1rem; border-radius: 8px">
+              <p>Enforces RBAC policies at origin server for tenant isolation.</p>
+              <p style="margin-top: 0.5rem"><em>File: access-auth.js</em></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 10 20"><path d="M0,0 L5,-3 L10,0" fill="currentColor" /></svg>
+          <strong>Vertical Flow ↓</strong>
+          <svg viewBox="0 0 10 20"><path d="M0,17 L5,20 L10,17" fill="currentColor" /></svg>
+        </div>
+      </section>
+
+      <!-- TIER I -->
+      <section class="tier-section tier-i">
+        <div class="tier-header">
+          <h2>Tier I — Outcomes & Metrics</h2>
+          <p>Observation Layer: Metrics and observations feeding system awareness</p>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-card" style="border-left-color: #2196f3">
+            <h3 style="font-size: 1.3rem; color: #1565c0">CPU/GPU/TCP Telemetry</h3>
+            <p style="margin-top: 0.8rem">Real-time probes every 5 minutes</p>
+            <ul style="list-style: none; margin-top: 1rem">
+              <li><strong>CPU:</strong> Cycles/Time utilization metrics</li>
+              <li><strong>GPU:</strong> Compute utilization & temperature</li>
+              <li><strong>TCP:</strong> Network stream analysis</li>
+            </ul>
+          </div>
+
+          <div class="metric-card" style="border-left-color: #4caf50">
+            <h3 style="font-size: 1.3rem; color: #1b5e20">Agent Workflow Metrics</h3>
+            <p style="margin-top: 0.8rem">Work queue status and outcomes</p>
+            <ul style="list-style: none; margin-top: 1rem">
+              <li><strong>Pending:</strong> Issues in worktree</li>
+              <li><strong>Running:</strong> Agent dispatches</li>
+              <li><strong>Failed:</strong> Completed failures</li>
+            </ul>
+          </div>
+
+          <div class="metric-card" style="border-left-color: #9c27b0">
+            <h3 style="font-size: 1.3rem; color: #5a189a">Authentication Health</h3>
+            <p style="margin-top: 0.8rem">JWT validation and RBAC status</p>
+            <ul style="list-style: none; margin-top: 1rem">
+              <li><strong>Successful:</strong> Valid JWT logins</li>
+              <li><strong>Denied:</strong> Invalid attempts</li>
+              <li><strong>RBAC violations:</strong> Access denials</li>
+            </ul>
+          </div>
+
+          <div class="metric-card" style="border-left-color: #ff9800">
+            <h3 style="font-size: 1.3rem; color: #f57c00">Service Status Metrics</h3>
+            <p style="margin-top: 0.8rem">Cross-service operational metrics</p>
+            <ul style="list-style: none; margin-top: 1rem">
+              <li><strong>Uptime:</strong> Per-service availability</li>
+              <li><strong>Latency:</strong> Response times</li>
+              <li><strong>Error rates:</strong> Failure percentages</li>
+            </ul>
+          </div>
+        </div>
+
+        <div
+          style="margin-top: 3rem; background: var(--tier-i-bg); padding: 2rem; border-radius: 12px"
+        >
+          <h3 style="color: #6a1b9a; margin-top: 0">System Access Points</h3>
+          <p style="margin-top: 0.8rem">
+            This architecture document is hosted at:<br />
+            <a href="https://team.mytestbed.tech" style="color: #1565c0; text-decoration: none"
+              >🔗 team.mytestbed.tech</a
+            >
+            |
+            <a href="https://drisyon.mytestbed.tech" style="color: #8e24aa; text-decoration: none"
+              >🔗 drisyon.mytestbed.tech</a
+            >
+            |
+            <a href="https://canvas.mytestbed.tech" style="color: #00968f; text-decoration: none"
+              >🔗 canvas.mytestbed.tech</a
+            >
+          </p>
+        </div>
+
+        <h2 style="margin-top: 3rem">Architecture Hierarchy Visualization</h2>
+        <div style="text-align: center; font-family: monospace; white-space: pre">
+          <span
+            style="
+              display: inline-block;
+              background: #e3f2fd;
+              padding: 0.5rem 1rem;
+              border-radius: 6px;
+            "
+            >Tier V</span
+          >
+          &emsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Core Outcomes (Strategic)
+          <br />───────────────────────────────────────
+          <span
+            style="
+              display: inline-block;
+              background: #e8f5e9;
+              padding: 0.5rem 1rem;
+              border-radius: 6px;
+            "
+            >Tier IV</span
+          >
+          &emsp;&nbsp;&nbsp;&nbsp;&nbsp;Functional Domains (Process)
+          <br />───────────────────────────────────────
+          <span
+            style="
+              display: inline-block;
+              background: #fff3e0;
+              padding: 0.5rem 1rem;
+              border-radius: 6px;
+            "
+            >Tier III</span
+          >
+          &emsp;&nbsp;&nbsp;Core Components (Capability)
+          <br />───────────────────────────────────────
+          <span
+            style="
+              display: inline-block;
+              background: #fce4ec;
+              padding: 0.5rem 1rem;
+              border-radius: 6px;
+            "
+            >Tier II</span
+          >
+          &emsp;&nbsp;Process Orchestration (Coordination)
+          <br />───────────────────────────────────────
+          <span
+            style="
+              display: inline-block;
+              background: #f3e5f5;
+              padding: 0.5rem 1rem;
+              border-radius: 6px;
+            "
+            >Tier I</span
+          >
+          &emsp;Outcomes & Metrics (Observation)
+        </div>
+      </section>
+
+      <footer
+        style="
+          margin-top: 4rem;
+          padding: 2rem;
+          border-top: 1px solid #bdbdbd;
+          text-align: center;
+          color: #78909c;
+        "
+      >
+        <p>Generated by Arunachala Operations Center | Fuzzy Octo Eureka Architecture</p>
+      </footer>
+    </div>
+  </body>
+</html>
