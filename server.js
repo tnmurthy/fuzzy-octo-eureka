@@ -82,6 +82,9 @@ const { promptWriteRefusal } = require('./prompt-write-guard');
 const { recordRunReflection } = require('./task-reflection');
 const { auditDiff } = require('./code-auditor');
 const { createCohortCandidates } = require('./cohort-candidates');
+const evalsLabApi = require('./evals-lab-api').createEvalsLabApi({
+  nightlyDir: path.join(DASHBOARD_DIR, 'logs', 'eval-nightly'),
+});
 const cohortCandidates = createCohortCandidates({ file: path.join(DASHBOARD_DIR, 'logs', 'cohort-candidates.json') });
 const {
   getInvoicingSummary,
@@ -346,6 +349,7 @@ function serveStaticFile(req, res) {
   if (urlPath === '/agents/ops') urlPath = '/agents.html';
   if (urlPath === '/context') urlPath = '/context.html';
   if (urlPath === '/architecture') urlPath = '/architecture.html';
+  if (urlPath === '/evals') urlPath = '/evals.html';
   if (urlPath === '/cockpit') urlPath = '/cockpit.html';
   if (urlPath === '/onboarding' || urlPath === '/welcome') urlPath = '/onboarding.html';
 
@@ -2054,6 +2058,9 @@ function handleRequest(req, res) {
   if (req.url.startsWith('/api/eval/leaderboard') && req.method === 'GET') {
     const board = evalHarness.getLeaderboard({ ledgerDB });
     return sendJson(res, 200, { ok: true, ...board });
+  }
+  if (req.url.startsWith('/api/eval/lab/')) {
+    if (evalsLabApi.handle(req, res, { sendJson, readJsonBody })) return;
   }
   if (req.url.startsWith('/api/freefall')) {
     if (freefallBridge.handle(req, res, { sendJson, readJsonBody })) return;
