@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createEmbedder, cosine } = require('./embeddings');
-const { semanticSearch } = require('./memory-search');
+const { semanticSearch, createMemoryRetriever } = require('./memory-search');
 const DrisyonMemoryEngine = require('./memory-engine');
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'emb-')), 'cache.json');
@@ -82,4 +82,48 @@ test('falls back to keyword scoring when Ollama is down', async () => {
   assert.equal(out.ranker, 'keywords');
   assert.equal(out.results[0].id, 'b');
   assert.match(out.note, /ECONNREFUSED/);
+});
+
+test('createEmbedder supports LangChain embeddings while preserving prefixes, cache, and ledger', async () => {
+  const cacheFile = tmp();
+  const seenCalls = [];
+  const sent = [];
+  const lcEmbedder = {
+    async embedDocuments(inputs) {
+      sent.push(inputs);
+      return inputs.map((t) => [/supabase/i.test(t) ? 1 : 0, 0.2]);
+    },
+  };
+  const e = createEmbedder({ useLangChain: true, lcEmbedder, cacheFile, batch: 2, onCall: (c) => seenCalls.push(c) });
+  await e.embedDocuments(['supabase note', 'other note']);
+  await e.embedDocuments(['supabase note']);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0], ['search_document: supabase note', 'search_document: other note']);
+  assert.equal(seenCalls.length, 1);
+  assert.equal(seenCalls[0].provider, 'ollama');
+  assert.equal(seenCalls[0].purpose, 'embed');
+  assert.equal(seenCalls[0].ok, true);
+  assert.ok(fs.existsSync(cacheFile));
+});
+
+test('createMemoryRetriever and semanticSearch(useLangChain) preserve tenant rules and fallback', async () => {
+  const embedder = createEmbedder({ fetch: fakeOllama(), cacheFile: tmp() });
+  const retriever = createMemoryRetriever({
+    engine,
+    embedder,
+    entries,
+    options: { tenantId: 'tenant:other' },
+  });
+  const docs = await retriever.invoke('team supabase context');
+  assert.deepEqual(docs.map((d) => d.metadata.id), ['c']);
+
+  const lcOut = await semanticSearch({
+    engine,
+    embedder,
+    entries,
+    query: 'how does the team share context',
+    options: { tenantId: 'tenant:other', useLangChain: true },
+  });
+  assert.equal(lcOut.ranker, 'embeddings');
+  assert.deepEqual(lcOut.results.map((r) => r.id), ['c']);
 });

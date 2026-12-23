@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { createOllamaEmbeddings, useLangChain } = require('./lib/langchain/models');
 
 const DEFAULT_MODEL = 'nomic-embed-text';
 const DEFAULT_BATCH = 64;
@@ -23,7 +24,12 @@ function cosine(a, b) {
 function createEmbedder({
   host = '127.0.0.1', port = 11434, model = DEFAULT_MODEL, cacheFile, batch = DEFAULT_BATCH,
   timeoutMs = DEFAULT_TIMEOUT_MS, fetch = globalThis.fetch, onCall,
+  useLangChain: useLcOverride, lcEmbedder = null,
 } = {}) {
+  const useLc = useLangChain(useLcOverride) || Boolean(lcEmbedder);
+  const ollamaEmbeddings = useLc
+    ? lcEmbedder || createOllamaEmbeddings({ host, port, model })
+    : null;
   let cache = {};
   try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) || {}; } catch { /* cold cache */ }
   const keyOf = (text) => crypto.createHash('sha1').update(`${model}\n${text}`).digest('hex');
@@ -41,7 +47,31 @@ function createEmbedder({
     } catch { /* a cache that cannot be saved is only slower next time */ }
   }
 
+  async function callLangChain(inputs) {
+    const started = Date.now();
+    let ok = false;
+    try {
+      const vectors = await ollamaEmbeddings.embedDocuments(inputs);
+      if (!Array.isArray(vectors) || vectors.length !== inputs.length) {
+        throw new Error('embedding failed (invalid LangChain response)');
+      }
+      ok = true;
+      return vectors;
+    } finally {
+      if (onCall) {
+        try {
+          onCall({
+            provider: 'ollama', model, purpose: 'embed', ok,
+            input_tokens: 0, output_tokens: 0,
+            ms: Date.now() - started,
+          });
+        } catch { /* ledger must not break search */ }
+      }
+    }
+  }
+
   async function call(inputs) {
+    if (ollamaEmbeddings) return callLangChain(inputs);
     const res = await fetch(`http://${host}:${port}/api/embed`, {
       method: 'POST',
       body: JSON.stringify({ model, input: inputs }),

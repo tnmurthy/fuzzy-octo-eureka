@@ -10,8 +10,11 @@
 // there, and BM25 added keyword noise to paraphrased questions. Re-run
 // `node evals/retrieval/retrieval-eval.js` before changing the default.
 
+const { BaseRetriever } = require('@langchain/core/retrievers');
+const { Document } = require('@langchain/core/documents');
 const { cosine } = require('./embeddings');
 const { createBm25, fuseRanks } = require('./bm25');
+const { useLangChain } = require('./lib/langchain/models');
 
 // nomic-embed-text: related text scores ~0.6-0.7, unrelated ~0.35-0.4.
 const MIN_SIMILARITY = 0.5;
@@ -30,7 +33,7 @@ function rankedIndexes(scores, keep, n) {
     .map(({ i }) => i);
 }
 
-async function semanticSearch({ engine, embedder, entries, query, options = {} }) {
+async function runSemanticSearch({ engine, embedder, entries, query, options = {} }) {
   const topK = options.topK || 5;
   const hybrid = (options.ranker || process.env.MEMORY_RANKER || 'embeddings') === 'hybrid';
   const ranker = hybrid ? 'hybrid' : 'embeddings';
@@ -51,4 +54,40 @@ async function semanticSearch({ engine, embedder, entries, query, options = {} }
   }
 }
 
-module.exports = { semanticSearch, docText, MIN_SIMILARITY };
+/**
+ * LangChain BaseRetriever wrapper preserving tenant/project/category filters,
+ * MIN_SIMILARITY, optional hybrid BM25+RRF ranking, and keyword fallback.
+ */
+function createMemoryRetriever({ engine, embedder, entries, options = {} }) {
+  class ArunachalaMemoryRetriever extends BaseRetriever {
+    constructor() {
+      super();
+      this.lc_namespace = ['arunachala', 'retrievers', 'memory'];
+      this.lastOutcome = null;
+    }
+
+    async _getRelevantDocuments(query) {
+      const out = await runSemanticSearch({ engine, embedder, entries, query, options });
+      this.lastOutcome = out;
+      return out.results.map((r) => new Document({
+        pageContent: docText(r),
+        metadata: r,
+      }));
+    }
+  }
+  return new ArunachalaMemoryRetriever();
+}
+
+async function semanticSearch({ engine, embedder, entries, query, options = {} }) {
+  if (!useLangChain(options.useLangChain)) {
+    return runSemanticSearch({ engine, embedder, entries, query, options });
+  }
+  const retriever = createMemoryRetriever({ engine, embedder, entries, options });
+  const docs = await retriever.invoke(query);
+  const meta = retriever.lastOutcome || { ranker: 'embeddings' };
+  const out = { ranker: meta.ranker, results: docs.map((d) => d.metadata) };
+  if (meta.note) out.note = meta.note;
+  return out;
+}
+
+module.exports = { semanticSearch, createMemoryRetriever, docText, MIN_SIMILARITY };

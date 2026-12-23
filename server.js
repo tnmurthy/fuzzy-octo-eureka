@@ -2549,6 +2549,75 @@ function handleRequest(req, res) {
 
         const baseSystemPrompt = agentSystemPrompts[agentKey] || agentSystemPrompts.po;
         const systemPrompt = baseSystemPrompt + repoContext + contextBlock;
+
+        const finishChatReply = async (replyText) => {
+          let reply = replyText;
+          const dispatchResult = await dispatchPromise;
+          if (dispatchResult && dispatchResult.runId) {
+            reply += `\n\n---\n🚀 **Autonomous Subagent Dispatched**\n- **Subagent:** \`${dispatchResult.agent}\`\n- **Run ID:** \`${dispatchResult.runId}\`\n- **Branch:** \`${dispatchResult.branch}\`\n- **Repository:** \`${dispatchResult.repo}\`\n- **Status:** Active in isolated git worktree. Live tracking in the **Agent Runs** tab.`;
+          } else if (dispatchWarning) {
+            reply += `\n\n---\n⚠️ **Dispatch Notice:** ${dispatchWarning}`;
+          }
+
+          recordTranscript({
+            agent: agentKey,
+            agentTitle: agentTitles[agentKey] || agentKey,
+            user: actor.replace('user:', ''),
+            message: userMessage,
+            reply,
+            isAdvisory: Boolean(taskInfo.isAdvisory),
+            spawned: dispatchResult && dispatchResult.runId ? dispatchResult : null,
+          });
+
+          sendJson(res, 200, {
+            ok: true,
+            reply,
+            agent: agentKey,
+            spawned: dispatchResult && dispatchResult.runId ? dispatchResult : null,
+          });
+        };
+
+        if (require('./lib/langchain/models').useLangChain()) {
+          try {
+            const reply = await require('./lib/langchain/persona-chat').runPersonaChat({
+              host: OLLAMA_HOST,
+              port: OLLAMA_PORT,
+              model: PERSONA_MODEL,
+              temperature: 0.3,
+              numPredict: PERSONA_MAX_TOKENS,
+              timeoutMs: 45000,
+              systemPrompt,
+              userMessage,
+              record: (call) => recordAiCall(AI_CALLS_FILE, call),
+            });
+            await finishChatReply(reply);
+          } catch (_) {
+            const dispatchResult = await dispatchPromise.catch(() => null);
+            let reply = `Hello ${OPERATOR_NAME}! I am Arunachala Ramana. Received: "${userMessage}".`;
+            if (dispatchResult && dispatchResult.runId) {
+              reply += `\n\nStrategic priority established: Task dispatched directly to subagent \`${dispatchResult.agent}\` in an isolated git worktree.\n\n---\n🚀 **Autonomous Subagent Dispatched**\n- **Subagent:** \`${dispatchResult.agent}\`\n- **Run ID:** \`${dispatchResult.runId}\`\n- **Branch:** \`${dispatchResult.branch}\`\n- **Repository:** \`${dispatchResult.repo}\`\n- **Status:** Active. Live tracking in the **Agent Runs** tab.`;
+            } else {
+              reply += ` Local Ollama service is currently busy or offline, but I am standing by to orchestrate the workforce.`;
+            }
+            recordTranscript({
+              agent: agentKey,
+              agentTitle: agentTitles[agentKey] || agentKey,
+              user: actor.replace('user:', ''),
+              message: userMessage,
+              reply,
+              isAdvisory: Boolean(taskInfo.isAdvisory),
+              spawned: dispatchResult && dispatchResult.runId ? dispatchResult : null,
+            });
+            sendJson(res, 200, {
+              ok: true,
+              reply,
+              agent: agentKey,
+              spawned: dispatchResult && dispatchResult.runId ? dispatchResult : null,
+            });
+          }
+          return;
+        }
+
         const ollamaReqData = JSON.stringify({
           model: PERSONA_MODEL,
           messages: [
