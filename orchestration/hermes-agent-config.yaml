@@ -29,7 +29,9 @@ terminal:
   docker_network: true
   docker_volumes: []
   docker_forward_env: []
-  docker_env: {}
+  docker_env:
+    HOME: /tmp
+    npm_config_cache: /tmp/.npm
   container_persistent: false
   docker_persist_across_processes: false
   container_cpu: 4

@@ -229,6 +229,7 @@ database; wrap resets and test suites so two agents don't collide:
 |---|---|
 | `server.js` | Dashboard server (Node `>=20`; minimal runtime deps: `@langchain/core`, `@langchain/ollama`, `zod`) |
 | `lib/langchain/` | LangChain.js model factory (`models.js`), AI ledger callback (`ai-ledger-callback.js`), and persona chat chain (`persona-chat.js`) |
+| `lib/langgraph/` | LangGraph.js state machines (`ask-workflow-graph.js`, `routing-graph.js`) and `node:sqlite` checkpointer (`sqlite-checkpointer.js`) |
 | `index.html`, `dashboard.js`, `dashboard.css`, `team.html` | UI: Dashboard, Kanban, Agents, Infrastructure, Logs, Agent Runs, Costs |
 | `infra/telemetry-daemon.ps1` | Health probes and snapshots |
 | `orchestration/` | `issue-poller.js` (GitHub issue queue), `agent-dispatch.sh` (worktrees, `auto`, claude usage), `db-lock.sh`, `runlog.mjs`, `claude-usage.mjs` |
@@ -241,7 +242,7 @@ database; wrap resets and test suites so two agents don't collide:
 | Check | Command |
 |---|---|
 | Install dependencies | `npm ci` (requires Node `>=20`) |
-| All Node tests | `npm test` (86 files) |
+| All Node tests | `npm test` (88 files) |
 | Retrieval eval (legacy vs LangChain) | `node evals/retrieval/retrieval-eval.js` / `USE_LANGCHAIN=true node evals/retrieval/retrieval-eval.js` |
 | Shared-table security checks (Docker) | `bash infra/supabase/tests/run-local.sh` |
 | A second copy for testing | `PORT=8799 USE_LANGCHAIN=true node server.js` |
@@ -253,10 +254,10 @@ PowerShell scripts parse and stay ASCII. Commits follow Conventional Commits.
 
 ## 8. LangChain.js layer
 
-Local-first AI calls run behind an opt-in LangChain.js layer (`USE_LANGCHAIN=true`;
-default `false` for instant rollback). It ships with dual CommonJS/ESM packages
-(`@langchain/core`, `@langchain/ollama`, `zod`, zero production audit
-vulnerabilities) and **zero remote tracing** by default.
+Local-first AI calls run behind an opt-in LangChain.js + LangGraph.js layer
+(`USE_LANGCHAIN=true`; default `false` for instant rollback). It ships with dual
+CommonJS/ESM packages (`@langchain/core`, `@langchain/ollama`, `@langchain/langgraph`,
+`zod`, zero production audit vulnerabilities) and **zero remote tracing** by default.
 
 | Module | What runs through LangChain | What stays preserved |
 |---|---|---|
@@ -269,15 +270,19 @@ vulnerabilities) and **zero remote tracing** by default.
 | `embeddings.js` | `OllamaEmbeddings` adapter | SHA-1 disk cache (`logs/embeddings-cache.json`), `search_document:`/`search_query:` prefixes, batching, 5,000-entry cap |
 | `memory-search.js` | `createMemoryRetriever` (`BaseRetriever`) | `engine.filterEntries` tenant/project rules, `MIN_SIMILARITY=0.5`, hybrid BM25/RRF option, keyword fallback |
 | `dispatch-context.js` | `createDispatchPromptChain` (`RunnableSequence`) | Task-first ordering, newline flattening, char caps (`1500` / `800`) |
+| `lib/langgraph/sqlite-checkpointer.js` | `NodeSqliteSaver` (`node:sqlite` WAL) | Persistent LangGraph checkpoints with zero native addons (`better-sqlite3` avoided) |
+| `lib/langgraph/ask-workflow-graph.js` | `createAskWorkflowGraph` (`interrupt()` / `Command({ resume })`) | Read-only direct path, plan approval gate, injected execution hooks |
+| `lib/langgraph/routing-graph.js` | `createRoutingGraph` (`safety_check → classify_task → select_route`) | `validateDispatchSafety` blocks unsafe tasks before classification |
 
 **Outside LangChain (intentionally unchanged):** HTTP server, Cloudflare Access
 JWT, ReBAC, safety filter, secret scan, `orchestration/agent-dispatch.sh`
 (Docker-boxed Hermes, git worktrees, `claude`/`codex`/`agy` CLIs), Supabase RLS
 sync, telemetry probes, evals, and frontend HTML/CSS/JS.
 
-**Status:** Phases 0–3 are implemented and verified on `feat/langchain-migration`
-(624 tests passing, retrieval eval parity `recall@3 = 0.95` / `MRR = 0.93`).
-Phase 4 (LangGraph.js stateful workflows and LangSmith/privacy review) is parked.
+**Status:** Phases 0–4 core modules are implemented and verified (LangChain.js
+adapters merged to `main`; LangGraph.js checkpointer, Ask HITL workflow, and
+routing graph added in `lib/langgraph/`). Wiring `lib/langgraph/` into live
+routes and LangSmith/privacy review remain opt-in follow-ups.
 
 ---
 
