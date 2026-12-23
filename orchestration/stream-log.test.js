@@ -142,3 +142,28 @@ test('stream-log CLI aborts with exit 42 on repeated loop when LOOP_GUARD_ABORT=
   assert.equal(saved.is_error, true);
   assert.equal(saved.session_id, 'sess-123');
 });
+
+test('createStreamLoopTracker allows distinct edits to the same file during edit-test cycles', () => {
+  const { createStreamLoopTracker } = require('./stream-log');
+  const tracker = createStreamLoopTracker({ maxOscillations: 4, runId: 'edit-cycle' });
+
+  tracker.observe({ type: 'tool_use', id: 'w1', name: 'write_file', input: { path: 'app.js', content: 'v1' } }, NOW);
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 'w1', is_error: false, output: 'ok' }, NOW).tripped, false);
+  tracker.observe({ type: 'tool_use', id: 't1', name: 'terminal', input: { command: 'node test.js' } }, NOW);
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 't1', is_error: true, output: 'fail 1' }, NOW).tripped, false);
+
+  // Different content in the second write_file should NOT trip oscillation
+  tracker.observe({ type: 'tool_use', id: 'w2', name: 'write_file', input: { path: 'app.js', content: 'v2' } }, NOW);
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 'w2', is_error: false, output: 'ok' }, NOW).tripped, false);
+  tracker.observe({ type: 'tool_use', id: 't2', name: 'terminal', input: { command: 'node test.js' } }, NOW);
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 't2', is_error: true, output: 'fail 2' }, NOW).tripped, false);
+
+  // Repeating the EXACT same content again with a failing test DOES trip
+  tracker.observe({ type: 'tool_use', id: 'w3', name: 'write_file', input: { path: 'app.js', content: 'v2' } }, NOW);
+  assert.equal(tracker.observe({ type: 'tool_result', tool_use_id: 'w3', is_error: false, output: 'ok' }, NOW).tripped, false);
+  tracker.observe({ type: 'tool_use', id: 't3', name: 'terminal', input: { command: 'node test.js' } }, NOW);
+  const hit = tracker.observe({ type: 'tool_result', tool_use_id: 't3', is_error: true, output: 'fail 3' }, NOW);
+  assert.equal(hit.tripped, true);
+  assert.match(hit.line, /Oscillation loop detected/);
+  assert.doesNotMatch(hit.line, /v2/);
+});

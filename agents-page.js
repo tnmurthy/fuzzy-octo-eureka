@@ -937,7 +937,11 @@
   async function refresh() {
     try {
       const r = await fetch('/api/agents/overview');
-      if (r.status === 401) { location.href = '/login?redirect=/agents'; return; }
+      if (r.status === 401) {
+        const target = location.pathname + location.search + location.hash;
+        location.href = `/login?redirect=${encodeURIComponent(target)}`;
+        return;
+      }
       const b = await r.json();
       renderCap(b.cap);
       renderCapAdmin(b.admin, b.capSettings);
@@ -1217,7 +1221,8 @@
       typing.remove();
 
       const replyBubble = el('div', { className: 'chat-bubble agent', style: 'font-size:0.8rem; padding:8px 12px; margin-bottom:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px;' });
-      replyBubble.innerHTML = `<strong>🧭 Teammate:</strong><div style="margin-top:4px; line-height:1.5;">${(data.reply || 'Task acknowledged.').replace(/\n/g, '<br>')}</div>`;
+      const replyBody = el('div', { style: 'margin-top:4px; line-height:1.5; white-space:pre-wrap;' }, data.reply || 'Task acknowledged.');
+      replyBubble.append(el('strong', null, '🧭 Teammate:'), replyBody);
       box.appendChild(replyBubble);
       box.scrollTop = box.scrollHeight;
     } catch (err) {
@@ -1229,9 +1234,26 @@
 
   window.sendAgentsPageChatMessage = sendAgentsPageChatMessage;
 
+  // Apply onboarding handoff (?task=... and agents.pending* localStorage keys).
+  function applyPendingOnboardingTask() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const titleVal = params.get('task') || localStorage.getItem('agents.pendingTitle') || '';
+      const bodyVal = localStorage.getItem('agents.pendingBody') || '';
+      const titleEl = $('title');
+      const bodyEl = $('body');
+      if (titleVal && titleEl && !titleEl.value) titleEl.value = titleVal;
+      if (bodyVal && bodyEl && !bodyEl.value) bodyEl.value = bodyVal;
+      ['agents.pendingTitle', 'agents.pendingBody', 'agents.pendingAgent', 'agents.pendingSpecialist'].forEach((k) => {
+        localStorage.removeItem(k);
+      });
+    } catch (_) {}
+  }
+
   // Shared with agents-workspace.js (repos, roles, task submit).
   window.AgentsPage = { refresh, openLog, openDeliverable, setSpecialist, setRole, el, $, switchTab: switchCockpitTab, openFollowUp: openFollowUpFor };
 
+  applyPendingOnboardingTask();
   loadSpecialists();
   initVoiceInput();
   refresh();

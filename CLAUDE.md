@@ -78,7 +78,7 @@ Not under PM2 on this Mac (as of 2026-11-17): `openclaw` is not installed.
 as of 2026-11-18) and routes team / drisyon hostnames to 8787 / 8788.
 
 **OpenHands (Agent Canvas):** Docker container `openhands-canvas` from
-`docker/openhands.compose.yml`, bound to `127.0.0.1:3000` only (Docker runtime:
+`infra/docker/openhands.compose.yml`, bound to `127.0.0.1:3000` only (Docker runtime:
 OrbStack - `orb start` if `docker ps` cannot reach the daemon). It mounts the
 Docker socket, so it is never proxied or tunnelled: the old `/canvas/` proxy
 was removed 2026-11-18 (OpenHands serves from `/` with absolute paths, so the
@@ -383,23 +383,23 @@ reason. Each agent PR uses two paid runs (work + review). `/api/costs` reports
 
 Each teammate runs the same code with their own values, so nothing personal is
 hard-coded. Templates: `.env.example` (read by `server.js` and
-`telemetry-daemon.ps1`).
+`infra/telemetry-daemon.ps1`).
 `OPERATOR_HOME` is required under LocalSystem - without it, agent runs and the
 telemetry brain dir resolve to the system profile. Secrets can stay in
 `04_internal\secrets`: `.env` names the file in `SECRETS_ENV_FILE`
 (`load-env.js`; `.env` wins on a clash; a missing file is logged by path).
 
-New teammate: `SETUP.md` (admin steps + teammate steps) and
-`install-teammate.ps1` (`-DryRun` first; elevated to install). Note: the
-Windows scripts `install-teammate.ps1` and `telemetry-daemon.ps1` still contain
+New teammate: `docs/SETUP.md` (admin steps + teammate steps) and
+`infra/install-teammate.ps1` (`-DryRun` first; elevated to install). Note: the
+Windows scripts `infra/install-teammate.ps1` and `infra/telemetry-daemon.ps1` still contain
 Buzz steps and probes from before #29; ignore them.
 
-## Shared team context - `team-store/` + `supabase/`
+## Shared team context - `team-store/` + `infra/supabase/`
 
 Optional: on only when `.env` has all of `SUPABASE_URL`,
 `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_EMAIL`, `SUPABASE_PASSWORD`, `TEAM_ID`
 (partial config logs what is missing and stays off). Each person signs in as
-their own Supabase user; RLS in `supabase/migrations/` scopes them to their
+their own Supabase user; RLS in `infra/supabase/migrations/` scopes them to their
 team - never put a service_role key in `.env`. Tables live in the shared
 **Talia** Supabase project (`onsmkbwqucvbzggugmmn`, other apps share it), so
 every object is prefixed `arunachala_`.
@@ -451,7 +451,7 @@ every object is prefixed `arunachala_`.
   turns it off).
 - Weekly digest: `GET /api/digest` returns the text (`digest.js`). Nothing
   broadcasts it any more.
-- Schema checks: `bash supabase/tests/run-local.sh` (Docker).
+- Schema checks: `bash infra/supabase/tests/run-local.sh` (Docker).
 
 ## Ollama - not a service, kept alive by a watchdog
 
@@ -568,7 +568,7 @@ equivalent auth) is in front of it.
 Runs on push/PR to `main`: `actions/checkout@v7` + `actions/setup-node@v7`
 (Node 22), `npm ci || npm install`, `node --check server.js`, `npm audit
 --audit-level=high` (both non-blocking, `|| true`), and a PowerShell AST parse
-of `telemetry-daemon.ps1` (`[System.Management.Automation.Language.Parser]::ParseFile`,
+of `infra/telemetry-daemon.ps1` (`[System.Management.Automation.Language.Parser]::ParseFile`,
 not `Test-ScriptFileInfo`) to catch the encoding/quoting breakage described
 above before it reaches the service.
 
@@ -583,7 +583,7 @@ above before it reaches the service.
 - Drisyon memory `search()`'s `tenant:drisyon_core` default bypasses the
   per-tenant filter (see Drisyon memory engine section) - confirm that's
   intentional before relying on it as real multi-tenant isolation.
-- `PLAN.md`'s checklist (Phase 2-5) hasn't been touched since Sep 8 and
+- `docs/PLAN.md`'s checklist (Phase 2-5) hasn't been touched since Sep 8 and
   undercounts what's shipped - e.g. it still shows the NSSM/service move as
   unchecked even though the Runtime section above documents it as live. Worth
   a pass to reconcile or retire in favor of this file.

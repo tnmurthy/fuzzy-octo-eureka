@@ -36,6 +36,17 @@ test('loop guard detects alternating oscillation loops', () => {
   assert.match(r4.reason, /Oscillation loop detected/);
 });
 
+test('loop guard does not trip when the latest alternating step succeeds', () => {
+  const guard = createLoopGuard({ maxOscillations: 4 });
+  const runId = 'run-osc-pass';
+
+  // Edit -> test fail -> Edit -> test pass should be allowed to finish
+  assert.equal(guard.recordAction({ runId, tool: 'Edit', input: 'fileA.js', exitCode: 0 }).tripped, false);
+  assert.equal(guard.recordAction({ runId, tool: 'Bash', input: 'npm test', exitCode: 1 }).tripped, false);
+  assert.equal(guard.recordAction({ runId, tool: 'Edit', input: 'fileA.js', exitCode: 0 }).tripped, false);
+  assert.equal(guard.recordAction({ runId, tool: 'Bash', input: 'npm test', exitCode: 0 }).tripped, false);
+});
+
 test('TurnEndGuard refuses completion when background processes are still running', () => {
   const guard = createLoopGuard();
   const runId = 'run-guard-03';

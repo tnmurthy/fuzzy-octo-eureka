@@ -42,6 +42,8 @@ module.exports = {
         PORT: '8788',
         DASHBOARD_ENV_FILE: path.join(ROOT, '.env.drisyon'),
       },
+      // Match ArunachalaDashboard: keep detached agent runs alive across restarts.
+      treekill: false,
     },
     {
       ...base,
@@ -85,7 +87,7 @@ module.exports = {
     {
       name: 'CloudflareTunnel',
       script: '/Users/arunachala/.local/bin/cloudflared',
-      args: 'tunnel --config /Users/arunachala/.cloudflared/config.yml run d23b354e-faee-451b-a23b-6df6bdec117f',
+      args: 'tunnel --config /Users/arunachala/.cloudflared/config-drisyon.yml run d23b354e-faee-451b-a23b-6df6bdec117f',
       autorestart: true,
       exp_backoff_restart_delay: 2000,
       max_memory_restart: '256M',

@@ -259,12 +259,13 @@
       moveKanbanTask(taskId, targetStatus);
     }
 
-    function moveKanbanTask(taskId, targetStatus) {
+    function moveKanbanTask(taskId, targetStatus, runId) {
       if (!taskId || !targetStatus) return;
+      const body = runId ? { status: targetStatus, run_id: runId } : { status: targetStatus };
       fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: targetStatus })
+        body: JSON.stringify(body)
       })
         .then(res => res.json())
         .then(data => {
@@ -288,14 +289,15 @@
         body: JSON.stringify({
           agent: agent || 'hermes',
           repo: repo || 'fuzzy-octo-eureka',
-          task: `[${taskId}] ${taskText}`
+          task: `[${taskId}] ${taskText}`,
+          taskId: String(taskId || '')
         })
       })
         .then(res => res.json())
         .then(data => {
           if (data.ok) {
             showToast(`Run dispatched: ${data.runId || 'started'}. Moving task to Execution...`, 'success', '🚀');
-            moveKanbanTask(taskId, 'in_execution');
+            moveKanbanTask(taskId, 'in_execution', data.runId || undefined);
           } else {
             showToast(`Dispatch failed: ${data.error || 'Server error'}`, 'error', '🚨');
           }
@@ -443,7 +445,7 @@
         .then(res => res.json())
         .then(data => {
           if (data && data.columns) {
-            renderKanban(data.columns);
+            renderKanban(data.columns, data.unlinkedRuns || []);
           }
         })
         .catch(err => {
@@ -451,7 +453,7 @@
         });
     }
 
-    function renderKanban(columns) {
+    function renderKanban(columns, unlinkedRuns = []) {
       if (!columns) return;
 
       const colsMap = [
@@ -511,9 +513,13 @@
               </div>
             `;
           } else if (col.key === 'in_execution') {
+            const rs = item.runSummary;
+            const liveLabel = rs
+              ? (rs.running > 0 ? `<span class="status-dot green"></span> ${rs.running} running` : rs.failed > 0 ? `<span class="status-dot red"></span> ${rs.failed} failed` : `<span class="status-dot blue"></span> ${rs.latestStatus || 'idle'}`)
+              : '<span class="status-dot amber"></span> No linked run';
             actionButtons = `
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-                <span class="status-badge" style="font-size:0.65rem; padding:1px 6px;"><span class="status-dot green"></span> Running</span>
+                <span class="status-badge" style="font-size:0.65rem; padding:1px 6px;">${liveLabel}</span>
                 <button class="card-action-btn" style="border:1px solid #38bdf8; color:#38bdf8;" onclick="event.stopPropagation(); moveKanbanTask('${safeId}', 'verification')">Advance to Evals →</button>
               </div>
             `;
@@ -543,6 +549,32 @@
           const docMatch = (item.task || '').match(/\((docs\/[^)]+)\)/);
           const docLink = docMatch ? `<div style="margin-top:6px;"><a href="/${docMatch[1]}" target="_blank" style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:#38bdf8; text-decoration:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:4px; font-weight:600;">📄 Open Playbook →</a></div>` : '';
 
+          // Live linked-run summary derived from runs.jsonl (Hybrid Option A)
+          let runSummaryHtml = '';
+          if (item.runSummary) {
+            const rs = item.runSummary;
+            const parts = [];
+            if (rs.running) parts.push(`<span style="color:var(--status-blue);">▶ ${rs.running} running</span>`);
+            if (rs.done) parts.push(`<span style="color:var(--status-green);">✓ ${rs.done} done</span>`);
+            if (rs.failed) parts.push(`<span style="color:var(--status-red);">✕ ${rs.failed} failed</span>`);
+            if (rs.latestEvalScore !== null && rs.latestEvalScore !== undefined) {
+              const scColor = rs.latestVerdict === 'PASSED' ? 'var(--status-green)' : 'var(--status-amber)';
+              parts.push(`<span style="color:${scColor};">eval ${escapeHtml(String(rs.latestEvalScore))}</span>`);
+            }
+            const suggestBtn = rs.suggestedColumn && rs.suggestedColumn !== col.key
+              ? `<button class="card-action-btn" style="font-size:0.65rem; padding:1px 6px; border:1px solid var(--status-blue); color:var(--status-blue);" onclick="event.stopPropagation(); moveKanbanTask('${safeId}', '${escapeHtml(rs.suggestedColumn)}')">→ ${escapeHtml(rs.suggestedColumn.replace('_', ' '))}</button>`
+              : '';
+            const openLink = rs.latestRunId
+              ? `<a href="/agents#t=${encodeURIComponent(rs.latestRunId)}" style="color:var(--status-blue); font-size:0.68rem; text-decoration:none;" onclick="event.stopPropagation();">Open →</a>`
+              : '';
+            runSummaryHtml = `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; padding:4px 7px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); font-size:0.68rem;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">${parts.join(' · ')}</div>
+                <div style="display:flex; gap:6px; align-items:center;">${suggestBtn}${openLink}</div>
+              </div>
+            `;
+          }
+
           card.innerHTML = `
             <div class="kanban-card-header">
               <span class="kanban-card-id" style="font-weight:700;">#${item.id || 'TASK'}</span>
@@ -553,6 +585,7 @@
               ${decisionBadge}
               <span class="kanban-owner">👤 ${item.owner || 'Operator'}</span>
             </div>
+            ${runSummaryHtml}
             ${item.issue ? `<div class="kanban-card-footer"><a href="${item.issue.replace(/#\d+\s+/, '')}" target="_blank" style="color:var(--status-blue); text-decoration:none; font-size:0.75rem;">🔗 GitHub Issue</a></div>` : ''}
             ${actionButtons}
           `;
@@ -570,6 +603,32 @@
       if (legacyInprogressCount) legacyInprogressCount.innerText = (columns.in_progress || []).length;
       if (legacyBacklogEl) legacyBacklogEl.innerHTML = '';
       if (legacyInprogressEl) legacyInprogressEl.innerHTML = '';
+
+      // Render unlinked live runs strip (Ask Helper / CLI / poller runs not tied to a card)
+      const kanbanTab = document.getElementById('kanban');
+      if (kanbanTab) {
+        let strip = document.getElementById('id-kanban-unlinked');
+        if (!unlinkedRuns || !unlinkedRuns.length) {
+          if (strip) strip.remove();
+        } else {
+          if (!strip) {
+            strip = document.createElement('div');
+            strip.id = 'id-kanban-unlinked';
+            strip.style.cssText = 'margin-top:16px; padding:12px 14px; border-radius:10px; border:1px solid var(--border-color); background:rgba(255,255,255,0.02);';
+            kanbanTab.appendChild(strip);
+          }
+          const chips = unlinkedRuns.map((r) => {
+            const color = r.status === 'running' ? 'var(--status-blue)' : r.status === 'done' ? 'var(--status-green)' : 'var(--status-red)';
+            const evalTxt = r.eval_score !== undefined ? ` · eval ${escapeHtml(String(r.eval_score))}` : '';
+            return `<a href="/agents#t=${encodeURIComponent(r.id)}" style="display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px; border:1px solid var(--border-color); background:var(--bg-secondary); color:var(--color-text-main); text-decoration:none; font-size:0.74rem;">
+              <span style="color:${color}; font-weight:700;">● ${escapeHtml(r.status || 'run')}</span>
+              <span>${escapeHtml(r.agent || 'agent')}</span>
+              <span style="color:var(--color-text-muted);">${escapeHtml((r.task || r.id).slice(0, 42))}${evalTxt}</span>
+            </a>`;
+          }).join('');
+          strip.innerHTML = `<div style="font-size:0.78rem; font-weight:600; color:var(--color-text-muted); margin-bottom:8px;">🔗 Unlinked Live Runs (${unlinkedRuns.length}) — from Ask Helper, CLI, or Issue Poller</div><div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>`;
+        }
+      }
     }
 
     // ---------------------------------------------------------------------------
@@ -2034,30 +2093,54 @@
       const q = input.value.trim();
       if (!q) return;
 
-      resultsEl.innerHTML = '<div style="color:var(--color-text-muted); font-style:italic; font-size:0.8rem;">Searching memories via embeddings...</div>';
+      resultsEl.replaceChildren();
+      const loading = document.createElement('div');
+      loading.style.cssText = 'color:var(--color-text-muted); font-style:italic; font-size:0.8rem;';
+      loading.textContent = 'Searching memories via embeddings...';
+      resultsEl.appendChild(loading);
       try {
         const res = await fetch(`/api/memory/search?q=${encodeURIComponent(q)}&tenant=*&topK=5`);
         const data = await res.json();
+        resultsEl.replaceChildren();
         if (!data.ok || !data.memories || data.memories.length === 0) {
-          resultsEl.innerHTML = '<div style="color:var(--color-text-muted); font-size:0.8rem;">No matching memories found.</div>';
+          const empty = document.createElement('div');
+          empty.style.cssText = 'color:var(--color-text-muted); font-size:0.8rem;';
+          empty.textContent = 'No matching memories found.';
+          resultsEl.appendChild(empty);
           return;
         }
-        let html = `<div style="font-size:0.75rem; color:var(--status-green); font-weight:600; margin-bottom:4px;">Ranked via ${data.ranker} (${data.count} results):</div>`;
+        const head = document.createElement('div');
+        head.style.cssText = 'font-size:0.75rem; color:var(--status-green); font-weight:600; margin-bottom:4px;';
+        head.textContent = `Ranked via ${data.ranker} (${data.count} results):`;
+        resultsEl.appendChild(head);
         data.memories.forEach(m => {
-          html += `
-            <div style="background:rgba(0,0,0,0.25); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <strong style="color:var(--status-blue); font-size:0.85rem;">${m.title || m.id}</strong>
-                <span class="status-badge" style="font-size:0.65rem; padding:1px 6px;">Score: ${m.score}</span>
-              </div>
-              <div style="color:#cfd8dc; font-size:0.8rem; line-height:1.4;">${m.content}</div>
-              <div style="font-size:0.7rem; color:var(--color-text-muted); margin-top:4px; font-family:'JetBrains Mono', monospace;">Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'}</div>
-            </div>
-          `;
+          const card = document.createElement('div');
+          card.style.cssText = 'background:rgba(0,0,0,0.25); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px;';
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;';
+          const title = document.createElement('strong');
+          title.style.cssText = 'color:var(--status-blue); font-size:0.85rem;';
+          title.textContent = m.title || m.id || '';
+          const score = document.createElement('span');
+          score.className = 'status-badge';
+          score.style.cssText = 'font-size:0.65rem; padding:1px 6px;';
+          score.textContent = `Score: ${m.score}`;
+          top.append(title, score);
+          const content = document.createElement('div');
+          content.style.cssText = 'color:#cfd8dc; font-size:0.8rem; line-height:1.4; white-space:pre-wrap;';
+          content.textContent = m.content || '';
+          const meta = document.createElement('div');
+          meta.style.cssText = "font-size:0.7rem; color:var(--color-text-muted); margin-top:4px; font-family:'JetBrains Mono', monospace;";
+          meta.textContent = `Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'}`;
+          card.append(top, content, meta);
+          resultsEl.appendChild(card);
         });
-        resultsEl.innerHTML = html;
       } catch (err) {
-        resultsEl.innerHTML = `<div style="color:var(--status-red); font-size:0.8rem;">Search failed: ${err.message}</div>`;
+        resultsEl.replaceChildren();
+        const fail = document.createElement('div');
+        fail.style.cssText = 'color:var(--status-red); font-size:0.8rem;';
+        fail.textContent = `Search failed: ${err.message}`;
+        resultsEl.appendChild(fail);
       }
     }
 
@@ -2245,6 +2328,13 @@
       if (!text) {
         setFreefallOutput('Enter a prompt for Freefall first.');
         return;
+      }
+      if (mode === 'drive') {
+        const ok = confirm('Freefall "drive" mode will take live control of mouse and keyboard on this Mac. Continue?');
+        if (!ok) {
+          setFreefallOutput('Drive run cancelled.');
+          return;
+        }
       }
       setFreefallOutput(`Submitting (${mode})...`);
       try {

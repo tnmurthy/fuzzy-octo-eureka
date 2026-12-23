@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="/ops-ticker.css">
   <style>
     body { background: var(--bg-primary); color: var(--color-text-main); font-family: 'Outfit', sans-serif; margin: 0; }
     .page { max-width: 1240px; margin: 0 auto; padding: 28px 16px 60px; }
@@ -43,6 +44,27 @@
     .filters { display: flex; gap: 8px; flex-wrap: wrap; }
     .filters input, .filters select { background: var(--bg-secondary); color: var(--color-text-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 0.85rem; }
     .filters input { width: 220px; max-width: 100%; }
+    .hygiene { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .pill-btn { font: inherit; font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--color-text-main); cursor: pointer; }
+    .pill-btn:hover { border-color: var(--status-blue); }
+    .pill-btn.active { border-color: var(--status-blue); background: rgba(0,176,255,.15); color: var(--status-blue); }
+    .pill-btn.warn { border-color: rgba(255,179,0,.45); color: var(--status-amber); }
+    .pill-btn.dup { border-color: rgba(255,23,68,.45); color: var(--status-red); }
+    .ctx-table th.sortable { cursor: pointer; user-select: none; }
+    .ctx-table th.sortable:hover { color: var(--color-text-main); }
+    .ctx-table tr.ctx-row { cursor: pointer; }
+    .ctx-table tr.ctx-row:hover td { background: rgba(255,255,255,.03); }
+    .ctx-table td.title-cell { white-space: normal; min-width: 240px; max-width: 380px; }
+    .ctx-table tr.ctx-detail td { white-space: normal; background: var(--bg-secondary); padding: 12px 14px; }
+    .ctx-content { white-space: pre-wrap; word-break: break-word; font-size: 0.83rem; color: #c3cedb; margin: 0 0 8px; }
+    .ctx-dups { font-size: 0.78rem; color: var(--status-amber); margin-top: 6px; }
+    .b-dup { color: var(--status-red); border-color: rgba(255,23,68,.45); }
+    .b-long { color: var(--status-amber); border-color: rgba(255,179,0,.4); }
+    .b-ok { color: var(--status-green); border-color: rgba(0,230,118,.35); }
+    .layout-btns { display: inline-flex; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 2px; gap: 2px; }
+    .layout-btns button { background: transparent; border: 0; color: var(--color-text-muted); font: inherit; font-size: 0.78rem; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+    .layout-btns button[aria-pressed="true"] { background: var(--bg-card-hover); color: var(--color-text-main); }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--color-text-muted); }
     .tab-help { margin: -4px 0 12px; }
 
     .mem { border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: var(--bg-secondary); cursor: pointer; }
@@ -102,13 +124,29 @@
         <div class="filters">
           <input type="search" id="q" placeholder="Search memory…" aria-label="Search memory">
           <select id="project" aria-label="Project"><option value="">All projects</option></select>
+          <select id="category" aria-label="Category"><option value="">All categories</option></select>
+          <select id="health" aria-label="Visibility or health">
+            <option value="">All statuses</option>
+            <option value="shared">Shared with team</option>
+            <option value="private">Private</option>
+            <option value="local-only">Local only (unsynced)</option>
+            <option value="duplicate">Possible duplicates</option>
+            <option value="long">Long (&gt;1000 chars)</option>
+          </select>
+          <div class="layout-btns" role="group" aria-label="Display mode">
+            <button type="button" id="mode-table" aria-pressed="true">Table</button>
+            <button type="button" id="mode-cards" aria-pressed="false">Cards</button>
+          </div>
+          <button class="btn-sm" id="export-csv" type="button">⬇ CSV</button>
         </div>
       </div>
+      <div class="hygiene" id="hygiene"></div>
       <div class="muted tab-help" id="tab-help"></div>
       <div id="memory"><div class="empty">Loading…</div></div>
       <button class="btn-sm more" id="more" type="button" hidden>Show more</button>
     </section>
   </main>
   <script src="context-page.js"></script>
+  <script src="/ops-ticker.js"></script>
 </body>
 </html>

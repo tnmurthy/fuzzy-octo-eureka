@@ -39,6 +39,8 @@ test('read-only kinds and their guidance', () => {
   assert.equal(k.isReadOnlyKind(null), false);
   assert.match(k.kindBlock('change'), /approved the plan/);
   assert.match(k.kindBlock('change'), /Do not push, open a pull request or deploy/);
+  assert.match(k.kindBlock('change', { followUp: true }), /follow-up on the approved change request/);
+  assert.doesNotMatch(k.kindBlock('change', { followUp: true }), /approved the plan above/);
   assert.equal(k.kindBlock(null), '');
 });
 

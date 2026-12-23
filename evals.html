@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eval &amp; Harness Lab — Arunachala</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/evals-lab.css">
+  <link rel="stylesheet" href="/ops-ticker.css">
+</head>
+<body>
+  <header class="lab-top">
+    <div class="lab-brand">
+      <span class="lab-logo" aria-hidden="true">🧪</span>
+      <div>
+        <h1>Eval &amp; Harness Lab</h1>
+        <div class="lab-sub">Tweak gates, penalties, loop guards, and plan splitting — watch real outputs shift instantly. Read-only simulator (no live config changes).</div>
+      </div>
+    </div>
+    <nav class="lab-nav">
+      <a class="lab-link" href="/agents">💬 Ask Helper</a>
+      <a class="lab-link" href="/wiki#sec-harness">🛡️ Wiki Harness</a>
+      <a class="lab-link" href="/">← Dashboard</a>
+    </nav>
+  </header>
+
+  <main class="lab-main">
+    <!-- Scenario presets + copyable command -->
+    <section class="lab-card lab-presets-card">
+      <div class="lab-row-between">
+        <div>
+          <h2>1. Scenario Presets</h2>
+          <p class="lab-muted">One-click starting configs inspired by <code>agentic-workflow-optimizer</code>. Every change updates the charts and tables below immediately.</p>
+        </div>
+        <button type="button" class="lab-btn" id="copy-cmd-btn">📋 Copy CLI + .env</button>
+      </div>
+      <div class="lab-presets" id="presets"></div>
+      <pre class="lab-code" id="generated-config" aria-live="polite"></pre>
+      <div class="lab-status" id="copy-status" role="status"></div>
+    </section>
+
+    <!-- Nightly Eval Gate Simulator + Funnel SVG + Scatter SVG -->
+    <section class="lab-card">
+      <div class="lab-row-between">
+        <div>
+          <h2>2. Eval Gate Simulator &amp; Resolution Funnel</h2>
+          <p class="lab-muted">Re-scores a real nightly report from <code>logs/eval-nightly/</code> comparing baseline (100% gate, default penalties) vs your tweaked settings.</p>
+        </div>
+        <label class="lab-inline-field">Report
+          <select id="report-select" class="lab-field"></select>
+        </label>
+      </div>
+
+      <div class="lab-controls-grid">
+        <div class="lab-control">
+          <label for="min-pass-kind">Pass gate mode</label>
+          <select id="min-pass-kind" class="lab-field">
+            <option value="ratio">Ratio (0.0 – 1.0)</option>
+            <option value="count">Task count</option>
+          </select>
+        </div>
+        <div class="lab-control">
+          <label for="min-pass-val"><code>--min-pass</code>: <strong id="min-pass-lbl">0.75</strong></label>
+          <input type="range" id="min-pass-val" min="0" max="1" step="0.05" value="0.75">
+        </div>
+        <div class="lab-control">
+          <label for="pen-high">High penalty: <strong id="pen-high-lbl">20</strong></label>
+          <input type="range" id="pen-high" min="0" max="40" step="1" value="20">
+        </div>
+        <div class="lab-control">
+          <label for="pen-med">Medium penalty: <strong id="pen-med-lbl">10</strong></label>
+          <input type="range" id="pen-med" min="0" max="30" step="1" value="10">
+        </div>
+        <div class="lab-control">
+          <label for="pen-low">Low penalty: <strong id="pen-low-lbl">3</strong></label>
+          <input type="range" id="pen-low" min="0" max="15" step="1" value="3">
+        </div>
+      </div>
+
+      <div class="lab-flag-toggles" id="flag-toggles"></div>
+
+      <div class="lab-kpi-grid" id="gate-kpis"></div>
+
+      <div class="lab-viz-grid">
+        <div class="lab-viz-box">
+          <h3>Run Resolution Funnel</h3>
+          <div id="funnel-svg-wrap"></div>
+        </div>
+        <div class="lab-viz-box">
+          <h3>Duration vs Tweaked Score</h3>
+          <div id="scatter-svg-wrap"></div>
+        </div>
+      </div>
+
+      <div class="lab-table-wrap">
+        <table class="lab-table">
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Grader</th>
+              <th>Turns / Time</th>
+              <th>Flags</th>
+              <th>Baseline</th>
+              <th>Tweaked</th>
+              <th>Delta</th>
+            </tr>
+          </thead>
+          <tbody id="gate-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Loop-Guard Replay & Redacted Run Traces -->
+    <section class="lab-card">
+      <div class="lab-row-between">
+        <div>
+          <h2>3. Loop-Guard Replay &amp; Redacted Traces</h2>
+          <p class="lab-muted">Compare the pre-fix oscillation rule vs your tweaked loop guard step-by-step. Trace payloads apply key-pattern secret redaction.</p>
+        </div>
+        <label class="lab-inline-field">Scenario
+          <select id="scenario-select" class="lab-field"></select>
+        </label>
+      </div>
+      <p class="lab-muted" id="scenario-desc"></p>
+
+      <div class="lab-controls-grid">
+        <label class="lab-check"><input type="checkbox" id="loop-enabled" checked> <code>AGENT_LOOP_GUARD</code> enabled</label>
+        <label class="lab-check"><input type="checkbox" id="loop-req-fail" checked> Require latest step failed</label>
+        <label class="lab-check"><input type="checkbox" id="loop-content-hash" checked> Hash edit contents</label>
+        <div class="lab-control">
+          <label for="loop-max-rep">Repeated failures: <strong id="loop-max-rep-lbl">3</strong></label>
+          <input type="range" id="loop-max-rep" min="2" max="6" step="1" value="3">
+        </div>
+        <div class="lab-control">
+          <label for="loop-max-osc">Oscillation window: <strong id="loop-max-osc-lbl">4</strong></label>
+          <input type="range" id="loop-max-osc" min="4" max="8" step="2" value="4">
+        </div>
+      </div>
+
+      <div class="lab-compare-grid">
+        <div class="lab-compare-col">
+          <div class="lab-compare-head">
+            <h3>Baseline (Legacy Rule)</h3>
+            <span class="lab-pill" id="loop-base-pill"></span>
+          </div>
+          <div class="lab-trace-list" id="loop-base-trace"></div>
+        </div>
+        <div class="lab-compare-col">
+          <div class="lab-compare-head">
+            <h3>Tweaked Rule</h3>
+            <span class="lab-pill" id="loop-tweak-pill"></span>
+          </div>
+          <div class="lab-trace-list" id="loop-tweak-trace"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trajectory Rule Tester -->
+    <section class="lab-card">
+      <h2>4. Trajectory Rule Tester</h2>
+      <p class="lab-muted">Uses the real <code>trajectory-eval.js</code> parser. Add a custom verification regex to see when <code>unverified-edit</code> clears and how the score moves.</p>
+      <div class="lab-two-col">
+        <div>
+          <label class="lab-label" for="traj-log">Run log</label>
+          <textarea id="traj-log" class="lab-field lab-mono-area" rows="9"></textarea>
+          <label class="lab-label" for="traj-verify">Custom <code>VERIFY_RE</code> pattern (optional regex)</label>
+          <input id="traj-verify" class="lab-field" type="text" placeholder="e.g. my-custom-verify|make check">
+        </div>
+        <div id="traj-output" class="lab-output-box"></div>
+      </div>
+    </section>
+
+    <!-- Plan-to-Subtask Preview -->
+    <section class="lab-card">
+      <h2>5. Plan-to-Subtask Preview</h2>
+      <p class="lab-muted">Uses the real <code>plan-tasks.js</code> extractor behind Ask Helper's <strong>Break into subtasks</strong> panel.</p>
+      <div class="lab-controls-grid">
+        <div class="lab-control">
+          <label for="plan-max-steps">Max steps: <strong id="plan-max-steps-lbl">12</strong></label>
+          <input type="range" id="plan-max-steps" min="1" max="12" step="1" value="12">
+        </div>
+        <div class="lab-control">
+          <label for="plan-mode">Execution mode</label>
+          <select id="plan-mode" class="lab-field">
+            <option value="sequential">Sequential (same draft branch)</option>
+            <option value="parallel">Parallel (separate branches, Expert)</option>
+          </select>
+        </div>
+      </div>
+      <div class="lab-two-col">
+        <div>
+          <label class="lab-label" for="plan-text">Plan markdown</label>
+          <textarea id="plan-text" class="lab-field lab-mono-area" rows="10"></textarea>
+        </div>
+        <div id="plan-output" class="lab-output-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/evals-lab.js"></script>
+  <script src="/ops-ticker.js"></script>
+</body>
+</html>

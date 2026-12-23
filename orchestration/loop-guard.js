@@ -65,14 +65,16 @@ function createLoopGuard({ maxRepeatedFailures = 3, maxOscillations = 4 } = {}) 
       }
     }
 
-    // 2. Check for oscillation loop (A -> B -> A -> B)
-    if (history.length >= maxOscillations) {
+    // 2. Check for oscillation loop (A -> B -> A -> B) where the latest action
+    // still failed — never abort right after a step succeeds (e.g. edit -> test
+    // fail -> edit -> test pass).
+    if (isFailure && history.length >= maxOscillations) {
       const recent = history.slice(-maxOscillations);
       if (
         recent[0].signature === recent[2].signature &&
         recent[1].signature === recent[3].signature &&
         recent[0].signature !== recent[1].signature &&
-        recent.some((r) => r.isFailure)
+        recent.slice(0, -1).some((r) => r.isFailure)
       ) {
         return {
           tripped: true,

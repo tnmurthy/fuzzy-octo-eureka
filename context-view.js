@@ -3,7 +3,11 @@
 // shared (the team's Supabase table) and combined (both, de-duplicated).
 // Pure functions; the server route only fetches and passes data in.
 
+const { hashVectorize, computeCosineSimilarity } = require('./vector-cluster-engine');
+
 const MAX_CONTENT = 1500;
+const LONG_CONTENT_CHARS = 1000;
+const DUP_THRESHOLD = 0.72;
 
 const clip = (s, n) => {
   const t = String(s || '');
@@ -111,12 +115,88 @@ function summarize(entries, members) {
 }
 
 /**
+ * Annotates entries with table metadata & lightweight memory hygiene signals:
+ * size/approx tokens, scope, visibility label, near-duplicate matches (via
+ * vector-cluster-engine.js cosine similarity), and per-project coverage.
+ */
+function analyzeHygiene(entries = [], { threshold = DUP_THRESHOLD } = {}) {
+  const vecs = entries.map((e) => hashVectorize(`${e.title || ''} ${e.content || ''}`));
+  const similarByIdx = entries.map(() => []);
+  let duplicatePairs = 0;
+
+  for (let i = 0; i < entries.length; i += 1) {
+    for (let j = i + 1; j < entries.length; j += 1) {
+      const a = entries[i];
+      const b = entries[j];
+      if (a.project !== b.project && a.project !== 'global' && b.project !== 'global') continue;
+      const sim = computeCosineSimilarity(vecs[i], vecs[j]);
+      if (sim >= threshold) {
+        duplicatePairs += 1;
+        const score = Number(sim.toFixed(2));
+        similarByIdx[i].push({ id: b.id, title: b.title, score });
+        similarByIdx[j].push({ id: a.id, title: a.title, score });
+      }
+    }
+  }
+
+  const byProject = new Map();
+  let localOnlyCount = 0;
+  let longCount = 0;
+  let duplicateCount = 0;
+
+  const enriched = entries.map((e, i) => {
+    const sizeChars = String(e.title || '').length + String(e.content || '').length;
+    const estTokens = Math.max(1, Math.ceil(sizeChars / 4));
+    const scope = e.project === 'global' ? 'global' : 'project';
+    const visibilityLabel = e.private ? 'private' : e.shared ? 'shared' : 'local-only';
+    const duplicates = similarByIdx[i].sort((a, b) => b.score - a.score).slice(0, 3);
+    const flags = [];
+    if (visibilityLabel === 'local-only') { flags.push('local-only'); localOnlyCount += 1; }
+    if (duplicates.length) { flags.push('duplicate'); duplicateCount += 1; }
+    if (sizeChars > LONG_CONTENT_CHARS) { flags.push('long'); longCount += 1; }
+    if (!e.title || e.title === 'Untitled') flags.push('untitled');
+
+    if (!byProject.has(e.project)) {
+      byProject.set(e.project, { project: e.project, count: 0, shared: 0, private: 0, localOnly: 0 });
+    }
+    const p = byProject.get(e.project);
+    p.count += 1;
+    if (visibilityLabel === 'shared') p.shared += 1;
+    else if (visibilityLabel === 'private') p.private += 1;
+    else p.localOnly += 1;
+
+    return {
+      ...e,
+      sizeChars,
+      estTokens,
+      scope,
+      visibilityLabel,
+      duplicates,
+      flags,
+    };
+  });
+
+  const projects = [...byProject.values()].sort((a, b) => b.count - a.count || a.project.localeCompare(b.project));
+  return {
+    entries: enriched,
+    hygiene: {
+      duplicatePairs,
+      duplicateCount,
+      localOnlyCount,
+      longCount,
+      projects,
+    },
+  };
+}
+
+/**
  * @param {{ local: object[], team?: object|null, error?: string|null }} input
  *   team: teamStore.teamContext() result, or null when the team store is off
  */
 function buildContextView({ local, team = null, error = null }) {
   const members = team ? buildMembers(team) : [];
-  const entries = combineMemory({ local, team: team ? team.memories : [], members: team ? team.members : [], me: team ? team.me : null });
+  const rawEntries = combineMemory({ local, team: team ? team.memories : [], members: team ? team.members : [], me: team ? team.me : null });
+  const { entries, hygiene } = analyzeHygiene(rawEntries);
   return {
     ok: true,
     teamStore: team ? 'on' : (error ? 'error' : 'off'),
@@ -125,7 +205,8 @@ function buildContextView({ local, team = null, error = null }) {
     members,
     memory: entries,
     totals: summarize(entries, members),
+    hygiene,
   };
 }
 
-module.exports = { buildContextView, buildMembers, combineMemory, summarize };
+module.exports = { buildContextView, buildMembers, combineMemory, summarize, analyzeHygiene };

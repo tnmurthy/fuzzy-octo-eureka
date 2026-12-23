@@ -2,7 +2,7 @@
 // Everything the agents write is shown with textContent, never innerHTML.
 // APIs: GET /api/agents/mine, /api/agents/repos, /api/agents/thread,
 // /api/agents/log; POST /api/agents/run, /api/agents/queue, /api/agents/stop,
-// /api/agents/plan/approve, /api/agents/make-changes, /api/agents/milestone.
+// /api/agents/plan/approve, /api/agents/plan/split, /api/agents/make-changes, /api/agents/milestone.
 // Navigation: ask-nav.js; files changed: ask-files.js; "So far": ask-recap.js;
 // formatted replies: ask-md.js; undo / discard / send for review: ask-draft.js.
 (function () {
@@ -24,17 +24,43 @@
   };
   const TONES = { 'needs-you': 'amber', working: 'blue', queued: 'muted', review: 'green', done: 'green', failed: 'red', stopped: 'muted' };
 
+  const DRAFT_REQ_KEY = 'ask.draft.request';
+  const DRAFT_REPLY_KEY = 'ask.draft.reply';
+  function saveDrafts() {
+    try {
+      const reqEl = $('request');
+      const repEl = $('reply');
+      if (reqEl && reqEl.value.trim()) sessionStorage.setItem(DRAFT_REQ_KEY, reqEl.value);
+      if (repEl && repEl.value.trim()) sessionStorage.setItem(DRAFT_REPLY_KEY, repEl.value);
+    } catch (_) {}
+  }
+  function restoreDrafts() {
+    try {
+      const reqEl = $('request');
+      const repEl = $('reply');
+      const savedReq = sessionStorage.getItem(DRAFT_REQ_KEY);
+      const savedRep = sessionStorage.getItem(DRAFT_REPLY_KEY);
+      if (reqEl && !reqEl.value && savedReq) reqEl.value = savedReq;
+      if (repEl && !repEl.value && savedRep) repEl.value = savedRep;
+    } catch (_) {}
+  }
+
   async function api(url, body) {
     const opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
     const res = await fetch(url, opts);
-    if (res.status === 401) { location.href = '/login?redirect=/agents'; throw new Error('signed out'); }
+    if (res.status === 401) {
+      saveDrafts();
+      const target = location.pathname + location.search + location.hash;
+      location.href = `/login?redirect=${encodeURIComponent(target)}`;
+      throw new Error('signed out');
+    }
     let b = null;
     try { b = await res.json(); } catch (_) { /* not JSON */ }
     if (!res.ok || !b || b.ok === false) throw new Error((b && b.error) || `HTTP ${res.status}`);
     return b;
   }
 
-  const state = { openId: null, me: null, mode: null, admin: false, threads: [] };
+  const state = { openId: null, me: null, mode: null, admin: false, threads: [], stepPicks: {}, splitMode: {} };
 
   // ---- the list: My requests ------------------------------------------------
   function renderThreads() {
@@ -305,7 +331,84 @@
       $('reply').placeholder = 'What should be different in the plan?';
       $('reply').focus();
     });
-    return el('div', { className: 'ask-actions' }, go, edit);
+    const actions = el('div', { className: 'ask-actions' }, go, edit);
+    const steps = Array.isArray(run.planSteps) ? run.planSteps : [];
+    if (steps.length < 2) return actions;
+
+    // Remember selections across the 3-second thread refresh.
+    if (!state.stepPicks[run.id]) state.stepPicks[run.id] = new Set(steps.map((s) => s.index));
+    const picks = state.stepPicks[run.id];
+    const canParallel = (run.helper === 'claude' || run.agent === 'claude') && (state.admin || state.mode !== 'readonly');
+    const modeVal = canParallel && state.splitMode[run.id] === 'parallel' ? 'parallel' : 'sequential';
+
+    const splitBtn = el('button', { type: 'button', className: 'ask-btn go', textContent: `⚡ Run selected (${picks.size})` });
+    splitBtn.disabled = picks.size === 0;
+    const msg = el('div', { className: 'ask-msg', role: 'status' });
+    const syncBtn = () => {
+      splitBtn.textContent = `⚡ Run selected (${picks.size})`;
+      splitBtn.disabled = picks.size === 0;
+    };
+
+    const list = el('div', { className: 'ask-split-list' }, ...steps.map((s) => {
+      const cb = el('input', { type: 'checkbox', checked: picks.has(s.index) });
+      cb.addEventListener('change', () => {
+        if (cb.checked) picks.add(s.index);
+        else picks.delete(s.index);
+        syncBtn();
+      });
+      return el('label', { className: 'ask-split-item' },
+        cb,
+        el('span', { className: 'ask-split-body' },
+          el('span', { className: 'ask-split-title', textContent: `${s.index}. ${s.title}` }),
+          s.detail ? el('span', { className: 'ask-muted ask-split-detail', textContent: s.detail }) : null));
+    }));
+
+    const modeSel = el('select', { className: 'ask-field', title: 'How selected subtasks run' },
+      el('option', { value: 'sequential', textContent: 'One after another (same draft)' }),
+      canParallel ? el('option', { value: 'parallel', textContent: 'In parallel (separate drafts, Expert)' }) : null);
+    modeSel.value = modeVal;
+    modeSel.addEventListener('change', () => { state.splitMode[run.id] = modeSel.value; });
+
+    splitBtn.addEventListener('click', async () => {
+      const chosen = steps.map((s) => s.index).filter((i) => picks.has(i));
+      if (!chosen.length) return;
+      const mode = modeSel.value === 'parallel' ? 'parallel' : 'sequential';
+      const note = mode === 'parallel'
+        ? `Start ${chosen.length} subtasks in parallel on separate draft branches?`
+        : `Start step ${chosen[0]} now and queue the other ${chosen.length - 1} step(s) to run right after on the same draft?`;
+      if (!confirm(note)) return;
+      splitBtn.disabled = true;
+      go.disabled = true;
+      edit.disabled = true;
+      msg.className = 'ask-msg';
+      msg.textContent = 'Starting subtasks…';
+      try {
+        const r = await api('/api/agents/plan/split', { runId: run.id, steps: chosen, mode });
+        state.openId = r.runId || state.openId;
+        delete state.stepPicks[run.id];
+        delete state.splitMode[run.id];
+        $('reply-msg').className = 'ask-msg';
+        $('reply-msg').textContent = r.mode === 'parallel'
+          ? `Started ${r.spawned.length} parallel subtask(s)${r.failed && r.failed.length ? ` (${r.failed.length} could not start)` : ''}.`
+          : `Started step 1${r.queuedCount ? `; queued ${r.queuedCount} more step(s) in order` : ''}.${r.modeNote ? ` ${r.modeNote}` : ''}`;
+        await loadMine();
+        await renderThread();
+      } catch (err) {
+        splitBtn.disabled = picks.size === 0;
+        go.disabled = false;
+        edit.disabled = false;
+        msg.className = 'ask-msg err';
+        msg.textContent = `Could not start subtasks: ${err.message}`;
+      }
+    });
+
+    const splitBox = el('div', { className: 'ask-split' },
+      el('div', { className: 'ask-split-head', textContent: `Or break into ${steps.length} subtasks:` }),
+      list,
+      el('div', { className: 'ask-split-row' }, modeSel, splitBtn),
+      msg);
+
+    return el('div', {}, actions, splitBox);
   }
 
   // "Make these changes": the way from read-only findings to edits. Starts a
@@ -531,6 +634,7 @@
       const r = await api('/api/agents/queue', { runId: state.openId, text, ...(helper ? { helper } : {}) });
       state.helperFor = null;
       $('reply').value = '';
+      try { sessionStorage.removeItem(DRAFT_REPLY_KEY); } catch (_) {}
       msg.textContent = r.queued ? 'Saved: it is sent when the helper finishes.' : '';
       if (r.runId) state.openId = r.runId;
       await loadMine();
@@ -564,6 +668,13 @@
   setKind('answer', false);
 
   // ---- start ---------------------------------------------------------------------
+  restoreDrafts();
+  try {
+    const reqEl = $('request');
+    const repEl = $('reply');
+    if (reqEl) reqEl.addEventListener('input', () => { try { reqEl.value.trim() ? sessionStorage.setItem(DRAFT_REQ_KEY, reqEl.value) : sessionStorage.removeItem(DRAFT_REQ_KEY); } catch (_) {} });
+    if (repEl) repEl.addEventListener('input', () => { try { repEl.value.trim() ? sessionStorage.setItem(DRAFT_REPLY_KEY, repEl.value) : sessionStorage.removeItem(DRAFT_REPLY_KEY); } catch (_) {} });
+  } catch (_) {}
   const fromHash = decodeURIComponent((location.hash.match(/^#t=(.+)$/) || [])[1] || '');
   loadProjects();
   loadMine().then(() => (fromHash ? openThread(fromHash) : showNew()));

@@ -9,7 +9,7 @@ task needs them, inside daily caps.
 
 | Document | For |
 |---|---|
-| [SETUP.md](SETUP.md) | Step-by-step install, admin and teammate |
+| [SETUP.md](docs/SETUP.md) | Step-by-step install, admin and teammate |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Using it day to day, and how each part works |
 | [docs/HLD.md](docs/HLD.md) | High-level design: components, flows, data model, security, costs |
 | [docs/FRD.md](docs/FRD.md) | Functional requirements, acceptance criteria and status |
@@ -77,8 +77,8 @@ recovery email (Talia's recovery emails point at other apps).
 winget install OpenJS.NodeJS.LTS Git.Git NSSM.NSSM Docker.DockerDesktop Ollama.Ollama
 git clone https://github.com/tnmurthy/fuzzy-octo-eureka.git C:\tt-ai-stack\01_projects\active\arunachala-dashboard
 cd C:\tt-ai-stack\01_projects\active\arunachala-dashboard
-powershell -ExecutionPolicy Bypass -File .\install-teammate.ps1 -DryRun   # checks, changes nothing
-powershell -ExecutionPolicy Bypass -File .\install-teammate.ps1           # elevated: installs
+powershell -ExecutionPolicy Bypass -File .\infra\install-teammate.ps1 -DryRun   # checks, changes nothing
+powershell -ExecutionPolicy Bypass -File .\infra\install-teammate.ps1           # elevated: installs
 ```
 
 **macOS (Mac Studio / Apple Silicon):**
@@ -88,9 +88,9 @@ brew install --cask orbstack   # or docker
 npm install -g pm2
 git clone https://github.com/tnmurthy/fuzzy-octo-eureka.git ~/tt-ai-stack/01_projects/active/arunachala-dashboard
 cd ~/tt-ai-stack/01_projects/active/arunachala-dashboard
-chmod +x install-teammate.sh
-./install-teammate.sh --dry-run                                         # check, changes nothing
-./install-teammate.sh                                                   # interactive install
+chmod +x infra/install-teammate.sh
+./infra/install-teammate.sh --dry-run                                         # check, changes nothing
+./infra/install-teammate.sh                                                   # interactive install
 ```
 
 The installer pulls the local models, asks for your name and your Supabase
@@ -102,7 +102,7 @@ them. Then:
    the secrets file. Without it the poller idles.
 2. Open an issue in your repo, label it `agent:ready`, and wait for the PR.
 
-Full walkthrough and troubleshooting: [SETUP.md](SETUP.md).
+Full walkthrough and troubleshooting: [SETUP.md](docs/SETUP.md).
 
 ---
 
@@ -207,12 +207,12 @@ Details: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 | Issue not picked up? | `pm2 logs IssuePoller`; check the label, the author is in `POLLER_AUTHORS`, and `GITHUB_TOKEN` is set. Failed runs get `agent:failed` with the log path; the worktree is kept |
 | Team sync failing? | `logs\server.err.log`: `team-store ... failed` names the reason (e.g. `invalid_credentials`) |
 | A run's full output | `C:\tt-ai-stack\04_internal\agent-runs\<run id>.log` |
-| Check an install | `.\install-teammate.ps1 -DryRun` |
+| Check an install | `.\infra\install-teammate.ps1 -DryRun` |
 | Seed the task board from `TASKS.md` | `node scripts/import-tasks.js` then `--apply` |
 
 **Never kill the services' node PIDs** - NSSM restarts them and leaves
 duplicates; restart the service instead. More symptoms: the troubleshooting
-table in [SETUP.md](SETUP.md).
+table in [SETUP.md](docs/SETUP.md).
 
 **Local database lock.** Every project's local Supabase stack is one shared
 database; wrap resets and test suites so two agents don't collide:
@@ -228,17 +228,17 @@ database; wrap resets and test suites so two agents don't collide:
 |---|---|
 | `server.js` | Dashboard server (zero npm dependencies) |
 | `index.html`, `dashboard.js`, `dashboard.css`, `team.html` | UI: Dashboard, Kanban, Agents, Infrastructure, Logs, Agent Runs, Costs |
-| `telemetry-daemon.ps1` | Health probes and snapshots |
+| `infra/telemetry-daemon.ps1` | Health probes and snapshots |
 | `orchestration/` | `issue-poller.js` (GitHub issue queue), `agent-dispatch.sh` (worktrees, `auto`, claude usage), `db-lock.sh`, `runlog.mjs`, `claude-usage.mjs` |
 | `team-store/` | Supabase sync: session, REST, runs, ledger, memory, tasks, costs |
 | `memory-*.js`, `embeddings.js`, `dispatch-context.js`, `digest.js`, `load-env.js` | Memory, search, prompt context, digest, settings |
-| `supabase/` | Migrations for `arunachala_*` and their DB checks |
-| `n8n/`, `scripts/`, `install-teammate.ps1`, `docs/` | Workflow, one-off scripts, installer, documentation |
+| `infra/supabase/` | Migrations for `arunachala_*` and their DB checks |
+| `infra/n8n/`, `scripts/`, `infra/install-teammate.{ps1,sh}`, `docs/` | Workflow, one-off scripts, installer, documentation |
 
 | Check | Command |
 |---|---|
 | All Node tests | `npm test` |
-| Shared-table security checks (Docker) | `bash supabase/tests/run-local.sh` |
+| Shared-table security checks (Docker) | `bash infra/supabase/tests/run-local.sh` |
 | A second copy for testing | `PORT=8799 node server.js` |
 
 Work on a branch, open a PR to `main`; CI runs `npm test` and checks the

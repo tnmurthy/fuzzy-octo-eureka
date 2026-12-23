@@ -804,7 +804,7 @@ To run agents: Choose your role, select the target repository, and enter your ta
 
     showToast('Redirecting to Agents Studio with your task...');
     setTimeout(() => {
-      window.location.href = `/agents?task=${encodeURIComponent(title)}`;
+      window.location.href = `/agents/ops?task=${encodeURIComponent(title)}`;
     }, 450);
   }
 

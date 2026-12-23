@@ -127,6 +127,17 @@ function createAgentQueue({ file, loadRuns, continueRun, now = Date.now, log = (
     return item;
   }
 
+  /** Record a just-dispatched run so tick() waits for it before delivering queued items. */
+  function markInflight(runId, spawnedRunId) {
+    if (!spawnedRunId) return false;
+    const r = resolve(runId);
+    if (!r) return false;
+    const t = thread(r.root);
+    t.inflight = { runId: String(spawnedRunId), at: now() };
+    save();
+    return true;
+  }
+
   let ticking = false;
   /** Deliver the next message of every thread whose latest run has ended. */
   async function tick() {
@@ -167,7 +178,7 @@ function createAgentQueue({ file, loadRuns, continueRun, now = Date.now, log = (
     return delivered;
   }
 
-  return { view, add, update, take, tick, threadOf: (runId) => { const r = resolve(runId); return r ? { threadId: r.root, runs: threadRuns(r.runs, r.root) } : null; } };
+  return { view, add, update, take, markInflight, tick, threadOf: (runId) => { const r = resolve(runId); return r ? { threadId: r.root, runs: threadRuns(r.runs, r.root) } : null; } };
 }
 
 module.exports = { createAgentQueue, rootOf, threadRuns, MAX_PER_THREAD };

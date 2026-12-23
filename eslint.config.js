@@ -13,7 +13,7 @@ module.exports = [
       'node_modules/**',
       'logs/**',
       '*.bak*',
-      'supabase/tests/**',
+      'infra/supabase/tests/**',
     ],
   },
   js.configs.recommended,
