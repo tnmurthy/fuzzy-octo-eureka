@@ -36,6 +36,7 @@ const { createAgentQueue, rootOf, threadRuns } = require('./agent-queue');
 const { myThreads, mayOpen } = require('./agents-mine');
 const { REQUEST_KINDS, keywordKind, isReadOnlyKind } = require('./request-kinds');
 const { extractPlanSteps, buildSubtaskPrompt } = require('./plan-tasks');
+const { useLangGraph } = require('./lib/langchain/models');
 
 const AGENTS = ['claude', 'hermes', 'codex', 'noop', 'auto'];
 const QUEUE_LABELS = { ready: 'agent:ready', running: 'agent:running', review: 'agent:review', failed: 'agent:failed' };
@@ -146,7 +147,7 @@ const slimRun = (r, active) => ({
  * @param {(req) => string} [deps.actorOf]  who to record as making a change
  * @param {() => number} [deps.now]
  */
-function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github, settings = null, teammateModeSetting = null, classifyKind = null, specialists = null, suggester = null, recommender = null, repoRegistry = null, runChanges = null, recaps = null, draftActions = null, dispatchRun = null, canFollowUp = () => false, runControl = null, queueFile = null, isAdmin = () => false, actorOf = () => 'unknown', now = Date.now }) {
+function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github, settings = null, teammateModeSetting = null, classifyKind = null, specialists = null, suggester = null, recommender = null, repoRegistry = null, runChanges = null, recaps = null, draftActions = null, workflowGraph = null, dispatchRun = null, canFollowUp = () => false, runControl = null, queueFile = null, isAdmin = () => false, actorOf = () => 'unknown', now = Date.now }) {
   const runsDir = path.resolve(path.dirname(runsFile));
   let queueCache = { at: 0, value: null };
 
@@ -416,7 +417,28 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
           const root = t && t.runs.length ? t.runs[0] : plan;
           const request = String(root.task || '').slice(0, 2000);
           const task = `Go ahead with the plan.\n\nOriginal request: ${request}\n\nApproved plan:\n${planText}`;
-          const r = await dispatchRun({ followUpOf: plan.id, approvePlan: true, canAsk: true, task }, { by: actorOf(req) });
+          let r;
+          if (workflowGraph && useLangGraph()) {
+            const { approvePlanViaGraph } = require('./lib/langgraph/ask-workflow-graph');
+            let dispatchOutcome = null;
+            await approvePlanViaGraph({
+              graph: workflowGraph({
+                onExecuteChange: async () => {
+                  dispatchOutcome = await dispatchRun({ followUpOf: plan.id, approvePlan: true, canAsk: true, task }, { by: actorOf(req) });
+                  return dispatchOutcome && dispatchOutcome.body && dispatchOutcome.body.runId
+                    ? `Dispatched ${dispatchOutcome.body.runId}`
+                    : 'Plan approval dispatched';
+                },
+              }),
+              threadId: root.id,
+              request,
+              planText,
+              instruction: task,
+            });
+            r = dispatchOutcome || { status: 500, body: { ok: false, error: 'workflow did not dispatch change run' } };
+          } else {
+            r = await dispatchRun({ followUpOf: plan.id, approvePlan: true, canAsk: true, task }, { by: actorOf(req) });
+          }
           return sendJson(res, r.status, r.body);
         })
         .catch(() => sendJson(res, 400, { ok: false, error: 'bad request body' }));
@@ -641,6 +663,25 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
       (file === null ? runChanges.summary(run) : runChanges.fileDiff(run, file))
         .then((r) => sendJson(res, r.ok ? 200 : r.status || 500, r.ok ? r : { ok: false, error: r.error }))
         .catch(() => sendJson(res, 500, { ok: false, error: 'could not read the changes' }));
+      return true;
+    }
+    if (url.pathname === '/api/agents/workflow' && req.method === 'GET') {
+      // LangGraph checkpoint state for a thread (read-only, owner or admin).
+      const id = url.searchParams.get('id') || '';
+      if (!RUN_ID_RE.test(id)) { sendJson(res, 400, { ok: false, error: 'bad run id' }); return true; }
+      if (!workflowGraph || !useLangGraph()) { sendJson(res, 200, { ok: true, enabled: false }); return true; }
+      const runs = loadRuns();
+      if (!runs.some((r) => r.id === id) || notYours(req, id, runs)) { sendJson(res, 404, NOT_FOUND); return true; }
+      const root = rootOf(runs, id) || id;
+      workflowGraph()
+        .getState({ configurable: { thread_id: String(root) } })
+        .then((snap) => sendJson(res, 200, {
+          ok: true,
+          enabled: true,
+          threadId: root,
+          state: snap && snap.values ? snap.values : null,
+        }))
+        .catch(() => sendJson(res, 500, { ok: false, error: 'could not read workflow state' }));
       return true;
     }
     if (url.pathname === '/api/agents/recap' && req.method === 'GET') {

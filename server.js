@@ -1262,6 +1262,24 @@ const agentsApi = require('./agents-api').createAgentsApi({
   // "So far" + milestones (run-recap.js): git facts plus notes by a local
   // model (RECAP_MODEL, default the suggester's; `off` = facts only).
   draftActions: require('./draft-actions').createDraftActions(),
+  // Ask page HITL workflow graph (LangGraph.js + node:sqlite checkpointer),
+  // active only when USE_LANGGRAPH=true.
+  workflowGraph: (() => {
+    let saver = null;
+    const dbFile = portalScope.portalFile(
+      path.join(DASHBOARD_DIR, 'logs', 'langgraph-state.db'),
+      PORTAL
+    );
+    return ({ onExecuteChange } = {}) => {
+      if (!saver) {
+        saver = require('./lib/langgraph/sqlite-checkpointer').createSqliteCheckpointer(dbFile);
+      }
+      return require('./lib/langgraph/ask-workflow-graph').createAskWorkflowGraph({
+        checkpointer: saver,
+        ...(onExecuteChange ? { runChange: onExecuteChange } : {}),
+      });
+    };
+  })(),
   recaps: require('./run-recap').createRecaps({
     runsDir: path.dirname(RUNS_FILE),
     loadRuns: () => readRuns(RUNS_FILE, 5000).runs || [],
