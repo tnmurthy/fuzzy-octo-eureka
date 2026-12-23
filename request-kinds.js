@@ -12,9 +12,14 @@
 // (AGENT_HERMES_MODE=readonly) and Claude at the `review` level, whatever the
 // person or the teammate mode picked. Follow-ups keep their thread's kind.
 
+const { z } = require('zod');
+const { createChatOllama, useLangChain } = require('./lib/langchain/models');
+const { createAiLedgerCallback } = require('./lib/langchain/ai-ledger-callback');
+
 const REQUEST_KINDS = ['answer', 'document', 'change'];
 const RUN_KINDS = ['answer', 'document', 'plan', 'change'];
 const READ_ONLY_KINDS = new Set(['answer', 'document', 'plan']);
+const KindSchema = z.object({ kind: z.enum(REQUEST_KINDS) });
 
 const isReadOnlyKind = (kind) => READ_ONLY_KINDS.has(kind);
 
@@ -92,8 +97,32 @@ function createKindClassifier({ ask = null } = {}) {
   };
 }
 
-/** Ollama asker; calls are logged (provider ollama: exempt from paid caps). */
-function ollamaKindAsker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 3000, record = () => {} }) {
+function kindPrompt(text) {
+  return 'Classify this request to an assistant that works on a software project.\n'
+    + '"answer": a question to explain, check or find something.\n'
+    + '"document": write a plan, report, backlog, guide or other document.\n'
+    + '"change": change the project itself (code, text, layout, settings).\n'
+    + `Request: ${JSON.stringify(text)}\nAnswer as JSON {"kind": "answer" | "document" | "change"}.`;
+}
+
+/** LangChain asker; structured output via Zod, logged through ai-ledger-callback. */
+function langchainKindAsker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 3000, record = () => {}, llm = null } = {}) {
+  const chatModel = llm || createChatOllama({ host, port, model, temperature: 0 });
+  const structured = chatModel.withStructuredOutput(KindSchema);
+  return async (text) => {
+    const callbacks = [createAiLedgerCallback({ record, provider: 'ollama', model, purpose: 'classify' })];
+    const result = await structured.invoke(kindPrompt(text), {
+      callbacks,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return String((result && result.kind) || '').toLowerCase() || null;
+  };
+}
+
+/** Ollama asker; delegates to LangChain when USE_LANGCHAIN=true (or opts.useLangChain=true). */
+function ollamaKindAsker(opts = {}) {
+  const { host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 3000, record = () => {} } = opts;
+  if (useLangChain(opts.useLangChain)) return langchainKindAsker(opts);
   return async (text) => {
     const started = Date.now();
     let ok = false;
@@ -103,11 +132,7 @@ function ollamaKindAsker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b'
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model, stream: false, format: 'json', options: { temperature: 0 },
-          prompt: 'Classify this request to an assistant that works on a software project.\n'
-            + '"answer": a question to explain, check or find something.\n'
-            + '"document": write a plan, report, backlog, guide or other document.\n'
-            + '"change": change the project itself (code, text, layout, settings).\n'
-            + `Request: ${JSON.stringify(text)}\nAnswer as JSON {"kind": "answer" | "document" | "change"}.`,
+          prompt: kindPrompt(text),
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -122,5 +147,5 @@ function ollamaKindAsker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b'
 
 module.exports = {
   REQUEST_KINDS, RUN_KINDS, isReadOnlyKind, keywordKind, resolveKind, kindBlock,
-  createKindClassifier, ollamaKindAsker,
+  createKindClassifier, ollamaKindAsker, langchainKindAsker,
 };

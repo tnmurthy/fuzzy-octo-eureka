@@ -1,7 +1,7 @@
 // node --test specialist-suggest.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createSuggester, keywordRank, cleanPicks } = require('./specialist-suggest');
+const { createSuggester, ollamaReranker, langchainReranker, keywordRank, cleanPicks } = require('./specialist-suggest');
 const { cosine } = require('./embeddings');
 
 const items = [
@@ -67,4 +67,46 @@ test('a local model re-ranks the shortlist; bad answers fall back to the shortli
 test('cleanPicks keeps valid, unique, in-range positions', () => {
   assert.deepEqual(cleanPicks([3, '1', 3, 0, 7, 2.5, 2], 5, 3), [2, 0, 1]);
   assert.deepEqual(cleanPicks(null, 5, 3), []);
+});
+
+test('langchainReranker uses structured output, ledger callback, and feature flag', async () => {
+  let seen = null;
+  const mockLlm = {
+    withStructuredOutput(schema) {
+      assert.ok(schema && typeof schema.parse === 'function');
+      return {
+        async invoke(prompt, cfg) {
+          seen = { prompt, cfg };
+          return { picks: [2, 1, 3] };
+        },
+      };
+    },
+  };
+  const rerank = langchainReranker({ llm: mockLlm, model: 'gemma3:4b', timeoutMs: 2500 });
+  assert.deepEqual(await rerank('security review', items), [2, 1, 3]);
+  assert.match(seen.prompt, /1\. Frontend Developer:/);
+  assert.equal(seen.cfg.callbacks.length, 1);
+  assert.ok(seen.cfg.signal);
+
+  const empty = langchainReranker({ llm: { withStructuredOutput: () => ({ invoke: async () => ({}) }) } });
+  assert.deepEqual(await empty('q', items), []);
+
+  const routed = ollamaReranker({ useLangChain: true, llm: mockLlm });
+  assert.deepEqual(await routed('security review', items), [2, 1, 3]);
+
+  const prev = process.env.USE_LANGCHAIN;
+  const origFetch = global.fetch;
+  let calledMock = false;
+  delete process.env.USE_LANGCHAIN;
+  global.fetch = async () => ({ ok: true, json: async () => ({ response: '{"picks":[1]}' }) });
+  try {
+    const legacy = ollamaReranker({
+      llm: { withStructuredOutput: () => { calledMock = true; return { invoke: async () => ({ picks: [3] }) }; } },
+    });
+    assert.deepEqual(await legacy('q', items), [1]);
+    assert.equal(calledMock, false);
+  } finally {
+    global.fetch = origFetch;
+    if (prev !== undefined) process.env.USE_LANGCHAIN = prev;
+  }
 });

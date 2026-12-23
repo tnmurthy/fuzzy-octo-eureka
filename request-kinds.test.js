@@ -62,3 +62,45 @@ test('an explicit request for a document is a document, even if the model says c
   assert.equal(k.keywordKind('Please draft a plan to fix the header'), 'document');
   assert.deepEqual(await classify('Fix the header on mobile'), { kind: 'change', source: 'model' });
 });
+
+test('langchainKindAsker uses structured output, ledger callback, and feature flag', async () => {
+  let seen = null;
+  const mockLlm = {
+    withStructuredOutput(schema) {
+      assert.ok(schema && typeof schema.parse === 'function');
+      return {
+        async invoke(prompt, cfg) {
+          seen = { prompt, cfg };
+          return { kind: 'document' };
+        },
+      };
+    },
+  };
+  const ask = k.langchainKindAsker({ llm: mockLlm, model: 'gemma3:4b', timeoutMs: 2000 });
+  assert.equal(await ask('Write a guide'), 'document');
+  assert.match(seen.prompt, /Write a guide/);
+  assert.equal(seen.cfg.callbacks.length, 1);
+  assert.ok(seen.cfg.signal);
+
+  const empty = k.langchainKindAsker({ llm: { withStructuredOutput: () => ({ invoke: async () => ({}) }) } });
+  assert.equal(await empty('anything'), null);
+
+  const routed = k.ollamaKindAsker({ useLangChain: true, llm: mockLlm });
+  assert.equal(await routed('Write a guide'), 'document');
+
+  const prev = process.env.USE_LANGCHAIN;
+  const origFetch = global.fetch;
+  let calledMock = false;
+  delete process.env.USE_LANGCHAIN;
+  global.fetch = async () => ({ ok: true, json: async () => ({ response: '{"kind":"answer"}' }) });
+  try {
+    const legacy = k.ollamaKindAsker({
+      llm: { withStructuredOutput: () => { calledMock = true; return { invoke: async () => ({ kind: 'change' }) }; } },
+    });
+    assert.equal(await legacy('What is this?'), 'answer');
+    assert.equal(calledMock, false);
+  } finally {
+    global.fetch = origFetch;
+    if (prev !== undefined) process.env.USE_LANGCHAIN = prev;
+  }
+});

@@ -10,8 +10,13 @@
 //    shortlist; a slow, failed or odd answer falls back to the shortlist order.
 // Everything runs locally; persona bodies are never embedded or sent.
 
+const { z } = require('zod');
+const { createChatOllama, useLangChain } = require('./lib/langchain/models');
+const { createAiLedgerCallback } = require('./lib/langchain/ai-ledger-callback');
+
 const SHORTLIST = 30;
 const KEYWORD_WEIGHT = 0.2;
+const PicksSchema = z.object({ picks: z.array(z.number()) });
 const STOP = new Set('a an and the to of in on for with from by at is are be this that it as or into our your my we you i add make fix update new use using page set up please can'.split(' '));
 const stems = (s) => (String(s || '').toLowerCase().match(/[a-z0-9][a-z0-9+#.-]{1,}/g) || [])
   .filter((w) => !STOP.has(w)).map((w) => w.slice(0, 5));
@@ -113,13 +118,33 @@ function createSuggester({ specialists, embedder, cosine, rerank = null }) {
   return { suggest, warm, docVectors: docVectorsFn };
 }
 
-/**
- * A re-ranker backed by a local Ollama model. `record` gets one ledger entry
- * per call (provider ollama: exempt from the paid caps).
- */
-function ollamaReranker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 4000, record = () => {} }) {
+function rerankPrompt(query, shortlistItems) {
+  const list = shortlistItems.map((s, i) => `${i + 1}. ${s.name}: ${String(s.description).slice(0, 110)}`).join('\n');
+  return `Task: ${JSON.stringify(query)}\n\nWhich 3 specialists below are best suited to do this task? Answer as JSON {"picks":[numbers]}, best first.\n\n${list}`;
+}
+
+/** LangChain re-ranker; structured output via Zod, logged through ai-ledger-callback. */
+function langchainReranker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 4000, record = () => {}, llm = null } = {}) {
+  const chatModel = llm || createChatOllama({ host, port, model, temperature: 0 });
+  const structured = chatModel.withStructuredOutput(PicksSchema);
   return async (query, shortlistItems) => {
-    const list = shortlistItems.map((s, i) => `${i + 1}. ${s.name}: ${String(s.description).slice(0, 110)}`).join('\n');
+    const callbacks = [createAiLedgerCallback({ record, provider: 'ollama', model, purpose: 'suggest' })];
+    const result = await structured.invoke(rerankPrompt(query, shortlistItems), {
+      callbacks,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return Array.isArray(result && result.picks) ? result.picks : [];
+  };
+}
+
+/**
+ * A re-ranker backed by a local Ollama model (LangChain when USE_LANGCHAIN=true
+ * or opts.useLangChain=true). `record` gets one ledger entry per call.
+ */
+function ollamaReranker(opts = {}) {
+  const { host = '127.0.0.1', port = 11434, model = 'gemma3:4b', timeoutMs = 4000, record = () => {} } = opts;
+  if (useLangChain(opts.useLangChain)) return langchainReranker(opts);
+  return async (query, shortlistItems) => {
     const started = Date.now();
     let ok = false;
     try {
@@ -128,7 +153,7 @@ function ollamaReranker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model, stream: false, format: 'json', options: { temperature: 0 },
-          prompt: `Task: ${JSON.stringify(query)}\n\nWhich 3 specialists below are best suited to do this task? Answer as JSON {"picks":[numbers]}, best first.\n\n${list}`,
+          prompt: rerankPrompt(query, shortlistItems),
         }),
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -141,4 +166,4 @@ function ollamaReranker({ host = '127.0.0.1', port = 11434, model = 'gemma3:4b',
   };
 }
 
-module.exports = { createSuggester, ollamaReranker, keywordRank, cleanPicks };
+module.exports = { createSuggester, ollamaReranker, langchainReranker, keywordRank, cleanPicks };
