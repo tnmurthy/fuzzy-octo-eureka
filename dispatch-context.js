@@ -4,6 +4,8 @@
 // short, capped, clearly labelled background block - about 400 tokens at most,
 // against ~32k the agent loads anyway.
 
+const { RunnableSequence, RunnableLambda } = require('@langchain/core/runnables');
+
 const MAX_CONTEXT_CHARS = 1500;
 const MAX_ENTRY_CHARS = 400;
 const MAX_ANTIDOTE_CHARS = 800;
@@ -143,8 +145,26 @@ function withTimeout(promise, ms, fallback) {
   });
 }
 
+/**
+ * Composable LangChain RunnableSequence wrapping buildDispatchPrompt so
+ * callers (including future LangGraph workflows) can pipe prompt assembly
+ * while preserving exact ordering, newline flattening, and char caps.
+ */
+function createDispatchPromptChain() {
+  const normalize = RunnableLambda.from((input) => ({
+    task: input && input.task ? String(input.task) : '',
+    memories: (input && input.memories) || [],
+    options: (input && input.options) || {},
+  }));
+  const assemble = RunnableLambda.from(({ task, memories, options }) =>
+    buildDispatchPrompt(task, memories, options)
+  );
+  return RunnableSequence.from([normalize, assemble]);
+}
+
 module.exports = {
   buildDispatchPrompt,
+  createDispatchPromptChain,
   findMatchingAntidotes,
   withTimeout,
   MAX_CONTEXT_CHARS,
