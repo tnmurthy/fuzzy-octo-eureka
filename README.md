@@ -19,7 +19,7 @@ task needs them, inside daily caps.
 [Setup](#2-setup-and-configuration) · [Infrastructure](#3-infrastructure) ·
 [Using it](#4-using-it) · [Costs](#5-costs-and-tokens) ·
 [Operations](#6-operations) · [Development](#7-development) ·
-[Security](#8-security)
+[LangChain.js layer](#8-langchainjs-layer) · [Security](#9-security)
 
 ---
 
@@ -126,6 +126,7 @@ email, password, `TEAM_ID`); otherwise the install runs solo on local files.
 | `DISPATCH_MEMORY_CONTEXT` | `true` | Add the 3 most relevant team memories to each dispatch prompt |
 | `PERSONA_MODEL` | `gemma3:4b` | Persona chat model; `qwen2.5:7b` only with a GPU |
 | `MEMORY_EMBEDDINGS` | `true` | Memory search by meaning; `false` = keywords |
+| `USE_LANGCHAIN` | `false` | `true`: route Ollama chat, structured-output helpers, embeddings and memory search through LangChain.js (`lib/langchain/`); `false` keeps the legacy HTTP paths |
 | `POLLER_REPOS` / `POLLER_AUTHORS` | see `.env.example` | Repos the poller watches; only issues opened by these authors run (default: the repo owner) |
 | `POLLER_MAX_CONCURRENT` | `2` | Runs at once across all repos (reviews count) |
 | `POLLER_DEFAULT_AGENT` | `claude` | Agent when the issue has no `agent:*` label |
@@ -226,27 +227,61 @@ database; wrap resets and test suites so two agents don't collide:
 
 | Path | What |
 |---|---|
-| `server.js` | Dashboard server (zero npm dependencies) |
+| `server.js` | Dashboard server (Node `>=20`; minimal runtime deps: `@langchain/core`, `@langchain/ollama`, `zod`) |
+| `lib/langchain/` | LangChain.js model factory (`models.js`), AI ledger callback (`ai-ledger-callback.js`), and persona chat chain (`persona-chat.js`) |
 | `index.html`, `dashboard.js`, `dashboard.css`, `team.html` | UI: Dashboard, Kanban, Agents, Infrastructure, Logs, Agent Runs, Costs |
 | `infra/telemetry-daemon.ps1` | Health probes and snapshots |
 | `orchestration/` | `issue-poller.js` (GitHub issue queue), `agent-dispatch.sh` (worktrees, `auto`, claude usage), `db-lock.sh`, `runlog.mjs`, `claude-usage.mjs` |
 | `team-store/` | Supabase sync: session, REST, runs, ledger, memory, tasks, costs |
-| `memory-*.js`, `embeddings.js`, `dispatch-context.js`, `digest.js`, `load-env.js` | Memory, search, prompt context, digest, settings |
+| `memory-*.js`, `embeddings.js`, `dispatch-context.js`, `request-kinds.js`, `specialist-suggest.js`, `run-recap.js`, `digest.js`, `load-env.js` | Memory, retrieval, prompt composition, local LLM helpers, digest, settings |
+| `evals/` | Retrieval (`retrieval-eval.js`), prompt-injection (`injection/`), and golden task benchmarks |
 | `infra/supabase/` | Migrations for `arunachala_*` and their DB checks |
 | `infra/n8n/`, `scripts/`, `infra/install-teammate.{ps1,sh}`, `docs/` | Workflow, one-off scripts, installer, documentation |
 
 | Check | Command |
 |---|---|
-| All Node tests | `npm test` |
+| Install dependencies | `npm ci` (requires Node `>=20`) |
+| All Node tests | `npm test` (86 files) |
+| Retrieval eval (legacy vs LangChain) | `node evals/retrieval/retrieval-eval.js` / `USE_LANGCHAIN=true node evals/retrieval/retrieval-eval.js` |
 | Shared-table security checks (Docker) | `bash infra/supabase/tests/run-local.sh` |
-| A second copy for testing | `PORT=8799 node server.js` |
+| A second copy for testing | `PORT=8799 USE_LANGCHAIN=true node server.js` |
 
 Work on a branch, open a PR to `main`; CI runs `npm test` and checks the
 PowerShell scripts parse and stay ASCII. Commits follow Conventional Commits.
 
 ---
 
-## 8. Security
+## 8. LangChain.js layer
+
+Local-first AI calls run behind an opt-in LangChain.js layer (`USE_LANGCHAIN=true`;
+default `false` for instant rollback). It ships with dual CommonJS/ESM packages
+(`@langchain/core`, `@langchain/ollama`, `zod`, zero production audit
+vulnerabilities) and **zero remote tracing** by default.
+
+| Module | What runs through LangChain | What stays preserved |
+|---|---|---|
+| `lib/langchain/models.js` | `ChatOllama` & `OllamaEmbeddings` factories (`maxRetries: 0`, `gemma3:4b` / `nomic-embed-text`) | Explicit `USE_LANGCHAIN` flag; no retry storms on CPU boxes |
+| `lib/langchain/ai-ledger-callback.js` | `BaseCallbackHandler` reading `message.usage_metadata` | Emits exact `logs/ai-calls.jsonl` schema for Supabase sync and `/api/costs` |
+| `lib/langchain/persona-chat.js` + `server.js` | `POST /api/agent/chat` (`ChatPromptTemplate` → `ChatOllama` → `StringOutputParser`) | `/remember`, `detectActionableTask`, ReBAC, transcript logging, offline fallback |
+| `request-kinds.js` | `langchainKindAsker` (`Zod` structured output, `3s` timeout) | Keyword fallback and read-only enforcement |
+| `specialist-suggest.js` | `langchainReranker` (`Zod` structured output, `4s` timeout) | Shortlist validation (`cleanPicks`) and fallback order |
+| `run-recap.js` | `langchainRecapAsker` (`Zod` structured output, `30s` timeout) | Untrusted-data framing, `sanitizeNotes`, `redactText`, `checkPromptSafety` |
+| `embeddings.js` | `OllamaEmbeddings` adapter | SHA-1 disk cache (`logs/embeddings-cache.json`), `search_document:`/`search_query:` prefixes, batching, 5,000-entry cap |
+| `memory-search.js` | `createMemoryRetriever` (`BaseRetriever`) | `engine.filterEntries` tenant/project rules, `MIN_SIMILARITY=0.5`, hybrid BM25/RRF option, keyword fallback |
+| `dispatch-context.js` | `createDispatchPromptChain` (`RunnableSequence`) | Task-first ordering, newline flattening, char caps (`1500` / `800`) |
+
+**Outside LangChain (intentionally unchanged):** HTTP server, Cloudflare Access
+JWT, ReBAC, safety filter, secret scan, `orchestration/agent-dispatch.sh`
+(Docker-boxed Hermes, git worktrees, `claude`/`codex`/`agy` CLIs), Supabase RLS
+sync, telemetry probes, evals, and frontend HTML/CSS/JS.
+
+**Status:** Phases 0–3 are implemented and verified on `feat/langchain-migration`
+(624 tests passing, retrieval eval parity `recall@3 = 0.95` / `MRR = 0.93`).
+Phase 4 (LangGraph.js stateful workflows and LangSmith/privacy review) is parked.
+
+---
+
+## 9. Security
 
 - Secrets live only in gitignored `.env` files and `04_internal\secrets`; the
   Supabase key in `.env` is the publishable one.
