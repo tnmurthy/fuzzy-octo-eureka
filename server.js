@@ -2420,9 +2420,24 @@ function handleRequest(req, res) {
               }
             } catch (_) {}
           } else {
-            const safetyCheck = validateDispatchSafety(taskInfo.task, payload);
-            if (!safetyCheck.ok) {
-              dispatchWarning = safetyCheck.error;
+            let routeDecision;
+            if (require('./lib/langchain/models').useLangGraph()) {
+              routeDecision = await require('./lib/langgraph/routing-graph').resolveChatDispatchRoute({
+                task: taskInfo.task,
+                files: Array.isArray(payload.files) ? payload.files : [],
+                confirmed: payload.confirmed === true || payload.force === true,
+                explicitTargetAgent: payload.targetAgent || null,
+                fallbackTargetAgent: taskInfo.targetAgent,
+              });
+              if (routeDecision.ok) taskInfo.targetAgent = routeDecision.route;
+            } else {
+              const safetyCheck = validateDispatchSafety(taskInfo.task, payload);
+              routeDecision = safetyCheck.ok
+                ? { ok: true, route: taskInfo.targetAgent }
+                : { ok: false, route: 'blocked', error: safetyCheck.error };
+            }
+            if (!routeDecision.ok) {
+              dispatchWarning = routeDecision.error;
             } else {
               const branch = `${agentKey}/${taskInfo.targetAgent}-${Date.now().toString(36)}`;
               // Create the Kanban card first so we can link its taskId directly on the run.
