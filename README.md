@@ -273,6 +273,18 @@ CommonJS/ESM packages (`@langchain/core`, `@langchain/ollama`, `@langchain/langg
 | `lib/langgraph/sqlite-checkpointer.js` | `NodeSqliteSaver` (`node:sqlite` WAL) | Persistent LangGraph checkpoints with zero native addons (`better-sqlite3` avoided) |
 | `lib/langgraph/ask-workflow-graph.js` | `createAskWorkflowGraph` (`interrupt()` / `Command({ resume })`) | Read-only direct path, plan approval gate, injected execution hooks |
 | `lib/langgraph/routing-graph.js` | `createRoutingGraph` (`safety_check → classify_task → select_route`) | `validateDispatchSafety` blocks unsafe tasks before classification |
+| `lib/langchain/task-spec.js` + `repo-grounding.js` | `generateTaskSpec` (`Zod` structured output grounded in real repo files) | `checkPromptSafety`, `redactText`, deterministic fallback, `POST /api/dev/spec` |
+| `lib/langchain/spec-splitter.js` | `splitSpecIntoSubtasks` (`Zod` structured subtasks + deps) | Sequential fallback, Markdown output, `POST /api/dev/spec/split` |
+| `lib/langchain/pr-review.js` | `reviewDiff` (LLM diff review layered atop `code-auditor.js`) | Preserves static critical findings, escalates verdict, `POST /api/dev/review` |
+| `lib/langchain/log-analyzer.js` | `analyzeRunLog` (root cause, likely file, retryability) | Redaction, tail cap, regex fallback, `POST /api/dev/analyze-log` |
+| `lib/langchain/antidote-chain.js` | `synthesizeAntidote` (incident → reusable repo rule) | Redaction, fallback rule, `POST /api/dev/antidote` |
+| `lib/langchain/ops-digest.js` | `generateOpsDigest` (headline, highlights, stalled, costs) | Snapshot redaction, deterministic fallback, `POST /api/dev/digest` |
+| `lib/langchain/eval-judge.js` | `judgeOutput` (LLM-as-a-Judge rubric scorer, 1–5) | Untrusted-data framing, heuristic fallback |
+| `lib/langchain/model-router.js` | `invokeWithModelFallback` (`fast`/`code`/`tools`/`review` chains) | Filters to installed Ollama models, records attempts |
+| `lib/langchain/ops-agent.js` | `askOpsAgent` (read-only `tool()` + `bindTools()` Q&A) | Step cap, redaction, keyword fallback, `POST /api/dev/ask` |
+| `lib/langgraph/dev-loop-graph.js` | `createDevLoopGraph` (`generate_spec → safety_gate → hitl_review → dispatch → diff_audit`) | Persistent `NodeSqliteSaver` interrupt/resume, retry cap |
+| `lib/langgraph/issue-triage-graph.js` | `createIssueTriageGraph` (`safety_check → classify → draft_spec → specialist`) | Holds risky issues behind `agent:needs-confirm` |
+| `orchestration/hermes-local.js`, `evals/model-preflight.js` | Opt-in `ChatOllama` adapters | Legacy HTTP paths preserved when `USE_LANGCHAIN` is off |
 
 **Outside LangChain (intentionally unchanged):** HTTP server, Cloudflare Access
 JWT, ReBAC, safety filter, secret scan, `orchestration/agent-dispatch.sh`

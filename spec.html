@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dev AI Workbench - Arunachala Operations Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="/ops-ticker.css">
+  <style>
+    body { background: var(--bg-primary); color: var(--color-text-main); font-family: 'Outfit', sans-serif; margin: 0; }
+    .page { max-width: 1200px; margin: 0 auto; padding: 28px 16px 64px; }
+    .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .head h1 { font-size: 1.6rem; font-weight: 600; margin: 0; }
+    .nav a { color: var(--status-blue); text-decoration: none; font-size: 0.85rem; margin-left: 16px; }
+    .muted { color: var(--color-text-muted); font-size: 0.82rem; }
+    .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .card h2 { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+    .tool-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 6px; }
+    .tool-tab { background: transparent; border: 0; color: var(--color-text-muted); font: inherit; font-size: 0.86rem; font-weight: 500; padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+    .tool-tab:hover { color: var(--color-text-main); }
+    .tool-tab[aria-selected="true"] { background: var(--bg-card-hover); color: var(--status-blue); }
+    .panel[hidden] { display: none; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 500; margin-bottom: 6px; color: var(--color-text-main); }
+    .field select, .field textarea, .field input[type="text"] {
+      width: 100%; box-sizing: border-box; background: var(--bg-secondary); color: var(--color-text-main);
+      border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;
+      font: inherit; font-size: 0.88rem; line-height: 1.45;
+    }
+    .field textarea { resize: vertical; }
+    .field textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+    .starters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip-btn {
+      font: inherit; font-size: 0.76rem; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border-color); background: var(--bg-secondary);
+      color: var(--color-text-main); cursor: pointer;
+    }
+    .chip-btn:hover { border-color: var(--status-blue); }
+
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .btn-primary {
+      background: var(--status-blue); color: #05131f; border: 0; border-radius: 8px;
+      padding: 9px 16px; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-sm {
+      background: transparent; color: var(--status-blue); border: 1px solid rgba(0,176,255,.35);
+      border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 0.8rem; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-sm:hover { background: rgba(0,176,255,.1); }
+    .btn-sm:disabled { opacity: 0.5; cursor: wait; }
+
+    .status { font-size: 0.82rem; color: var(--color-text-muted); }
+    .alert {
+      border-left: 3px solid var(--status-amber); padding: 9px 12px; margin-bottom: 14px;
+      font-size: 0.83rem; background: var(--status-amber-glow); border-radius: 6px;
+    }
+    .alert.danger { border-left-color: var(--status-red); background: rgba(255,23,68,.12); }
+    .alert[hidden] { display: none; }
+
+    .result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .result-title { font-size: 1.2rem; font-weight: 600; margin: 0 0 6px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge { font-size: 0.72rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-color); color: var(--color-text-muted); }
+    .b-langchain, .b-low, .b-approve, .b-info { color: var(--status-green); border-color: rgba(0,230,118,.4); }
+    .b-fallback, .b-medium, .b-comment, .b-warning { color: var(--status-amber); border-color: rgba(255,179,0,.45); }
+    .b-high, .b-critical, .b-request_changes { color: var(--status-red); border-color: rgba(255,23,68,.45); }
+
+    .tabs { display: inline-flex; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 3px; gap: 3px; }
+    .tab { background: transparent; border: 0; color: var(--color-text-muted); font: inherit; font-size: 0.8rem; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--bg-card-hover); color: var(--color-text-main); }
+
+    .sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); }
+    .sec h3 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); margin: 0 0 8px; }
+    .sec p { margin: 0; font-size: 0.9rem; line-height: 1.5; }
+    .sec ul { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.5; }
+    .sec li { margin-bottom: 4px; }
+    .step-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .step-card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; }
+    .step-title { font-weight: 600; font-size: 0.9rem; }
+    .step-details { font-size: 0.83rem; color: var(--color-text-muted); margin-top: 4px; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+    .file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .file-chip { background: rgba(0,176,255,.1); border: 1px solid rgba(0,176,255,.3); color: var(--status-blue); border-radius: 6px; padding: 2px 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .file-chip.proposed { background: rgba(255,179,0,.1); border-color: rgba(255,179,0,.4); color: var(--status-amber); }
+    .md-pre {
+      background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px;
+      padding: 12px; margin: 0; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; line-height: 1.5;
+    }
+    .empty { color: var(--color-text-muted); font-size: 0.88rem; padding: 24px 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="head">
+      <div>
+        <h1>Dev AI Workbench</h1>
+        <div class="muted">Local-first LangChain.js tools for specs, subtask splitting, diff review, log diagnosis, antidotes, daily digest, and read-only ops Q&amp;A.</div>
+      </div>
+      <nav class="nav">
+        <a href="/agents">💬 Ask Helper</a>
+        <a href="/context">🧠 Context</a>
+        <a href="/">← Dashboard</a>
+      </nav>
+    </div>
+
+    <div class="tool-tabs" role="tablist" aria-label="Developer AI tools">
+      <button type="button" class="tool-tab" role="tab" data-panel="panel-spec" aria-selected="true">📐 Spec Generator</button>
+      <button type="button" class="tool-tab" role="tab" data-panel="panel-review" aria-selected="false">🔍 PR Review</button>
+      <button type="button" class="tool-tab" role="tab" data-panel="panel-log" aria-selected="false">🩺 Log Analyzer</button>
+      <button type="button" class="tool-tab" role="tab" data-panel="panel-ops" aria-selected="false">🛡️ Antidote &amp; Digest</button>
+      <button type="button" class="tool-tab" role="tab" data-panel="panel-ask" aria-selected="false">💬 Ops Q&amp;A</button>
+    </div>
+
+    <!-- 1. Spec Generator -->
+    <div id="panel-spec" class="panel">
+      <div class="grid">
+        <section class="card" aria-label="Task input">
+          <h2>Describe the coding task</h2>
+          <form id="spec-form" autocomplete="off">
+            <div class="field">
+              <label for="spec-repo">Target repository</label>
+              <select id="spec-repo">
+                <option value="">Any / current repository</option>
+              </select>
+            </div>
+            <div class="starters" aria-label="Starter examples">
+              <button type="button" class="chip-btn" data-prompt="Add rate limiting to POST /api/dev/spec with per-user burst caps and unit tests.">Rate limit endpoint</button>
+              <button type="button" class="chip-btn" data-prompt="Refactor repeated JSON body parsing in server.js into a single tested helper without changing API behavior.">Refactor helper</button>
+              <button type="button" class="chip-btn" data-prompt="Add keyboard shortcuts (Cmd/Ctrl+Enter to submit, Escape to clear) to spec.html.">UI enhancement</button>
+            </div>
+            <div class="field">
+              <label for="spec-prompt">Issue or prompt</label>
+              <textarea id="spec-prompt" rows="6" maxlength="8000" required
+                placeholder="e.g. Add pagination to GET /api/agent/transcripts with cursor support and tests."></textarea>
+            </div>
+            <div class="field">
+              <label for="spec-context">Extra context <span class="muted">(optional)</span></label>
+              <textarea id="spec-context" rows="3" maxlength="4000"
+                placeholder="e.g. Keep changes minimal, no new npm dependencies, follow node:test conventions."></textarea>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="spec-submit">Generate spec →</button>
+              <span class="status" id="spec-status" role="status"></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-label="Generated specification">
+          <div class="result-head">
+            <div>
+              <h2 style="margin:0;">Generated spec</h2>
+              <div class="muted" id="result-meta">Ready to generate.</div>
+            </div>
+            <div class="actions" id="result-actions" hidden>
+              <div class="tabs" role="tablist" aria-label="Output format">
+                <button type="button" class="tab" role="tab" data-tab="structured" aria-selected="true">Structured</button>
+                <button type="button" class="tab" role="tab" data-tab="markdown" aria-selected="false">Markdown</button>
+              </div>
+              <button type="button" class="btn-sm" id="split-spec">Split subtasks</button>
+              <button type="button" class="btn-sm" id="copy-md">Copy Markdown</button>
+              <button type="button" class="btn-sm" id="send-ask" title="Open this spec pre-filled on the Ask Helper page">Send to Ask Helper →</button>
+            </div>
+          </div>
+          <div class="alert danger" id="safety-alert" hidden></div>
+          <div class="alert" id="fallback-alert" hidden></div>
+          <div id="result-empty" class="empty">Enter a coding task on the left and click <strong>Generate spec →</strong>.</div>
+
+          <div id="view-structured" hidden>
+            <div class="result-title" id="out-title"></div>
+            <div class="badges" id="out-badges"></div>
+            <div class="sec"><h3>Summary</h3><p id="out-summary"></p></div>
+            <div class="sec"><h3>Files to Inspect</h3><div class="file-chips" id="out-files"></div></div>
+            <div class="sec"><h3>Implementation Plan</h3><ol class="step-list" id="out-plan"></ol></div>
+            <div class="sec"><h3>Acceptance Criteria</h3><ul id="out-criteria"></ul></div>
+            <div class="sec"><h3>Test Strategy</h3><ul id="out-tests"></ul></div>
+            <div class="sec" id="sec-questions"><h3>Open Questions</h3><ul id="out-questions"></ul></div>
+            <div class="sec" id="sec-subtasks" hidden><h3>Split Subtasks</h3><ol class="step-list" id="out-subtasks"></ol></div>
+          </div>
+          <div id="view-markdown" hidden><pre class="md-pre" id="out-markdown"></pre></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 2. PR & Diff Review -->
+    <div id="panel-review" class="panel" hidden>
+      <div class="grid">
+        <section class="card">
+          <h2>Paste unified git diff</h2>
+          <form id="review-form" autocomplete="off">
+            <div class="field">
+              <label for="review-diff">Diff</label>
+              <textarea id="review-diff" class="code" rows="12" required
+                placeholder="diff --git a/server.js b/server.js&#10;+++ b/server.js&#10;+..."></textarea>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="review-submit">Review diff →</button>
+              <span class="status" id="review-status" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section class="card">
+          <h2>Review findings</h2>
+          <div id="review-empty" class="empty">Paste a unified diff to run static security audit + LangChain review.</div>
+          <div id="review-out" hidden>
+            <div class="badges" id="review-badges"></div>
+            <div class="sec"><h3>Summary</h3><p id="review-summary"></p></div>
+            <div class="sec"><h3>Findings</h3><ol class="step-list" id="review-findings"></ol></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 3. Log Analyzer -->
+    <div id="panel-log" class="panel" hidden>
+      <div class="grid">
+        <section class="card">
+          <h2>Analyze failed run or test log</h2>
+          <form id="log-form" autocomplete="off">
+            <div class="field">
+              <label for="log-input">Log tail</label>
+              <textarea id="log-input" class="code" rows="12" required
+                placeholder="Paste error output, stack trace, or failing test log..."></textarea>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="log-submit">Diagnose log →</button>
+              <span class="status" id="log-status" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section class="card">
+          <h2>Diagnosis</h2>
+          <div id="log-empty" class="empty">Paste a failing log to extract root cause, likely file, and retryability.</div>
+          <div id="log-out" hidden>
+            <div class="badges" id="log-badges"></div>
+            <div class="sec"><h3>Root Cause</h3><p id="log-root"></p></div>
+            <div class="sec"><h3>Suggested Fix</h3><p id="log-fix"></p></div>
+            <div class="sec" id="log-file-sec"><h3>Likely File / Step</h3><p class="mono" id="log-file"></p></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 4. Antidote & Digest -->
+    <div id="panel-ops" class="panel" hidden>
+      <div class="grid">
+        <section class="card">
+          <h2>Synthesize antidote rule</h2>
+          <form id="antidote-form" autocomplete="off">
+            <div class="field">
+              <label for="anti-incident">Incident or reflection</label>
+              <textarea id="anti-incident" rows="5" required
+                placeholder="Describe a bug, security catch, or failed run lesson..."></textarea>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="anti-submit">Synthesize rule →</button>
+              <span class="status" id="anti-status" role="status"></span>
+            </div>
+          </form>
+          <div id="anti-out" class="sec" hidden>
+            <div class="result-title" id="anti-title"></div>
+            <div class="badges" id="anti-badges"></div>
+            <p id="anti-rule" style="margin-top:8px;"></p>
+            <p class="muted" id="anti-rationale" style="margin-top:6px;"></p>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Daily ops digest</h2>
+          <div class="actions" style="margin-bottom:10px;">
+            <button type="button" class="btn-primary" id="digest-btn">Generate digest →</button>
+            <span class="status" id="digest-status" role="status"></span>
+          </div>
+          <div id="digest-empty" class="empty">Summarizes recent runs and AI call activity from this dashboard.</div>
+          <div id="digest-out" hidden>
+            <div class="badges" id="digest-badges"></div>
+            <div class="sec"><h3>Headline</h3><p id="digest-headline"></p></div>
+            <div class="sec"><h3>Highlights</h3><ul id="digest-highlights"></ul></div>
+            <div class="sec"><h3>Stalled Items</h3><ul id="digest-stalled"></ul></div>
+            <div class="sec"><h3>Cost Alerts</h3><ul id="digest-costs"></ul></div>
+            <div class="sec"><h3>Next Actions</h3><ul id="digest-next"></ul></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 5. Ops Q&A (Tool-Calling Agent) -->
+    <div id="panel-ask" class="panel" hidden>
+      <div class="grid">
+        <section class="card">
+          <h2>Ask about live dashboard state</h2>
+          <form id="ask-form" autocomplete="off">
+            <div class="field">
+              <label for="ask-question">Question (read-only tools)</label>
+              <textarea id="ask-question" rows="4" required
+                placeholder="e.g. Which runs failed recently, or what files handle LangChain routing?"></textarea>
+            </div>
+            <div class="starters">
+              <button type="button" class="chip-btn" data-ask="Which agent runs failed recently?">Failed runs</button>
+              <button type="button" class="chip-btn" data-ask="Summarize recent AI call costs and count.">Recent costs</button>
+              <button type="button" class="chip-btn" data-ask="Which files implement LangChain specs and routing?">Locate files</button>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn-primary" id="ask-submit">Ask agent →</button>
+              <span class="status" id="ask-status" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section class="card">
+          <h2>Answer</h2>
+          <div id="ask-empty" class="empty">Read-only tool-calling agent over runs, tasks, costs, memories, and repo files.</div>
+          <div id="ask-out" hidden>
+            <div class="badges" id="ask-badges"></div>
+            <div class="sec"><h3>Reply</h3><pre class="md-pre" id="ask-answer"></pre></div>
+            <div class="sec" id="ask-tools-sec" hidden><h3>Tools Called</h3><ul id="ask-tools"></ul></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/spec.js"></script>
+  <script src="/ops-ticker.js"></script>
+</body>
+</html>

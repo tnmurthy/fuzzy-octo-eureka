@@ -354,6 +354,7 @@ function serveStaticFile(req, res) {
   if (urlPath === '/evals') urlPath = '/evals.html';
   if (urlPath === '/cockpit') urlPath = '/cockpit.html';
   if (urlPath === '/onboarding' || urlPath === '/welcome') urlPath = '/onboarding.html';
+  if (urlPath === '/spec') urlPath = '/spec.html';
 
   let decoded;
   try {
@@ -1986,6 +1987,155 @@ function handleRequest(req, res) {
           context: b.context,
         });
         return sendJson(res, 200, { ok: true, ...result });
+      })
+      .catch((err) => sendJson(res, 400, { ok: false, error: `bad request: ${err.message}` }));
+    return;
+  }
+  if (req.url.split('?')[0].startsWith('/api/dev/') && req.method === 'POST') {
+    const devRoute = req.url.split('?')[0];
+    const actor = getReqUserNode(req);
+    const authVerdict = rebac.canAccess(actor, 'chat:interact', 'resource:ollama_cluster');
+    if (!authVerdict.authorized) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: 'ReBAC authorization denied: chat:interact required',
+        path: authVerdict.path,
+      });
+    }
+    const ledgerRecord = (call) => recordAiCall(AI_CALLS_FILE, call);
+    readJsonBody(req, 128 * 1024)
+      .then(async (b) => {
+        if (devRoute === '/api/dev/spec') {
+          const prompt = String(b.prompt || '').trim();
+          if (!prompt) return sendJson(res, 400, { ok: false, error: 'prompt is required' });
+          const repo = String(b.repo || '').trim();
+          const context = String(b.context || '').trim();
+          const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
+          const repoFiles = repoPath
+            ? require('./lib/langchain/repo-grounding').listRepoFiles(repoPath, { maxFiles: 500 })
+            : [];
+          const memories = repo ? await dispatchMemories(repo, prompt).catch(() => []) : [];
+          const result = await require('./lib/langchain/task-spec').generateTaskSpec({
+            prompt,
+            repo,
+            context,
+            memories,
+            repoFiles,
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            model: PERSONA_MODEL,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, memoryCount: memories.length, ...result });
+        }
+        if (devRoute === '/api/dev/spec/split') {
+          if (!b.spec) return sendJson(res, 400, { ok: false, error: 'spec is required' });
+          const result = await require('./lib/langchain/spec-splitter').splitSpecIntoSubtasks({
+            spec: b.spec,
+            repo: String(b.repo || '').trim(),
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            model: PERSONA_MODEL,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        if (devRoute === '/api/dev/review') {
+          const diff = String(b.diff || '');
+          if (!diff.trim()) return sendJson(res, 400, { ok: false, error: 'diff is required' });
+          const result = await require('./lib/langchain/pr-review').reviewDiff({
+            diff,
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        if (devRoute === '/api/dev/analyze-log') {
+          const log = String(b.log || '');
+          if (!log.trim()) return sendJson(res, 400, { ok: false, error: 'log is required' });
+          const result = await require('./lib/langchain/log-analyzer').analyzeRunLog({
+            log,
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            model: PERSONA_MODEL,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        if (devRoute === '/api/dev/antidote') {
+          const incident = String(b.incident || '').trim();
+          if (!incident) return sendJson(res, 400, { ok: false, error: 'incident is required' });
+          const result = await require('./lib/langchain/antidote-chain').synthesizeAntidote({
+            incident,
+            repo: String(b.repo || '').trim(),
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            model: PERSONA_MODEL,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        if (devRoute === '/api/dev/digest') {
+          const runs = (readRuns(RUNS_FILE, 50).runs || []).slice(0, 20);
+          const calls = readCalls(AI_CALLS_FILE).slice(-100);
+          const snapshot =
+            b.snapshot && typeof b.snapshot === 'object'
+              ? b.snapshot
+              : {
+                  runs: runs.map((r) => ({ id: r.id, status: r.status, title: r.title || r.task })),
+                  recentAiCalls: calls.length,
+                };
+          const result = await require('./lib/langchain/ops-digest').generateOpsDigest({
+            snapshot,
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            model: PERSONA_MODEL,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        if (devRoute === '/api/dev/ask') {
+          const question = String(b.question || '').trim();
+          if (!question) return sendJson(res, 400, { ok: false, error: 'question is required' });
+          const repo = String(b.repo || '').trim();
+          const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
+          const grounding = require('./lib/langchain/repo-grounding');
+          const result = await require('./lib/langchain/ops-agent').askOpsAgent({
+            question,
+            handlers: {
+              getRuns: async ({ status, limit }) => {
+                const list = readRuns(RUNS_FILE, 100).runs || [];
+                return (status ? list.filter((r) => r.status === status) : list).slice(0, limit);
+              },
+              getTasks: async ({ limit }) => {
+                const tFile = resolveTasksFile(DASHBOARD_DIR);
+                const parsed = fs.existsSync(tFile) ? fs.readFileSync(tFile, 'utf8') : '';
+                return parsed
+                  .split(/\r?\n/)
+                  .filter((l) => /^\| TASK-/.test(l))
+                  .slice(0, limit)
+                  .map((l) => ({ line: l }));
+              },
+              getCosts: async () => {
+                const calls = readCalls(AI_CALLS_FILE);
+                return { totalCalls: calls.length, recent: calls.slice(-5) };
+              },
+              searchMemories: async (q) =>
+                (await searchMemory(memory.episodicMemory, q, { projectId: repo || null, topK: 5 }))
+                  .results,
+              listFiles: async (q) => {
+                const all = repoPath ? grounding.listRepoFiles(repoPath, { maxFiles: 250 }) : [];
+                return grounding.findRelevantFiles(all, q, 20);
+              },
+            },
+            host: OLLAMA_HOST,
+            port: OLLAMA_PORT,
+            record: ledgerRecord,
+          });
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+        return sendJson(res, 404, { ok: false, error: 'unknown /api/dev route' });
       })
       .catch((err) => sendJson(res, 400, { ok: false, error: `bad request: ${err.message}` }));
     return;

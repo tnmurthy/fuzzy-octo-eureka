@@ -49,6 +49,44 @@ const payload = JSON.stringify({
   stream: false
 });
 
+function finishReply(reply, tokens, durationSec) {
+  console.log(`[hermes-local] Execution complete (${tokens} tokens generated in ${durationSec}s):`);
+  console.log('--------------------------------------------------');
+  console.log(reply);
+  console.log('--------------------------------------------------');
+  try {
+    fs.appendFileSync(
+      path.join(worktree, '.hermes_log'),
+      `\n[${new Date().toISOString()}] Hermes run (${MODEL}):\n${reply}\n`,
+      'utf8'
+    );
+  } catch (_) {}
+  process.exit(0);
+}
+
+const { useLangChain, createChatOllama } = require('../lib/langchain/models');
+if (useLangChain()) {
+  const { HumanMessage, SystemMessage } = require('@langchain/core/messages');
+  const started = Date.now();
+  const llm = createChatOllama({ host: OLLAMA_HOST, port: OLLAMA_PORT, model: MODEL, temperature: 0.2 });
+  llm
+    .invoke([
+      new SystemMessage(
+        'You are Hermes, a local AI coding agent running on Ollama. You inspect repositories, implement software fixes, verify security and architecture, and produce structured, actionable engineering outputs.'
+      ),
+      new HumanMessage(prompt),
+    ])
+    .then((msg) => {
+      const reply = String((msg && msg.content) || '');
+      const tokens = Number(msg && msg.usage_metadata && msg.usage_metadata.output_tokens) || 0;
+      const durationSec = ((Date.now() - started) / 1000).toFixed(2);
+      finishReply(reply, tokens, durationSec);
+    })
+    .catch((err) => {
+      console.error('[hermes-local] LangChain error contacting Ollama:', err.message);
+      process.exit(1);
+    });
+} else {
 const req = http.request({
   host: OLLAMA_HOST,
   port: OLLAMA_PORT,
@@ -67,18 +105,7 @@ const req = http.request({
       const reply = parsed.message?.content || data;
       const tokens = parsed.eval_count || 0;
       const durationSec = ((parsed.eval_duration || 0) / 1e9).toFixed(2);
-      console.log(`[hermes-local] Execution complete (${tokens} tokens generated in ${durationSec}s):`);
-      console.log('--------------------------------------------------');
-      console.log(reply);
-      console.log('--------------------------------------------------');
-      try {
-        fs.appendFileSync(
-          path.join(worktree, '.hermes_log'),
-          `\n[${new Date().toISOString()}] Hermes run (${MODEL}):\n${reply}\n`,
-          'utf8'
-        );
-      } catch (_) {}
-      process.exit(0);
+      finishReply(reply, tokens, durationSec);
     } catch (e) {
       console.error('[hermes-local] Error parsing response:', e.message);
       process.exit(1);
@@ -93,3 +120,4 @@ req.on('error', (err) => {
 
 req.write(payload);
 req.end();
+}

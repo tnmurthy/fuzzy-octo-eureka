@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { createChatOllama, useLangChain } = require('../lib/langchain/models');
 
 const CONFIG = path.join(__dirname, '..', 'orchestration', 'hermes-agent-config.yaml');
 
@@ -23,10 +24,24 @@ function hermesModel(env = process.env, configFile = CONFIG) {
 /**
  * @returns {Promise<{ ok: boolean, ms: number, error?: string }>}
  */
-async function probeLocalModel({ model, host = '127.0.0.1', port = 11434, timeoutMs = 30000, fetch = globalThis.fetch } = {}) {
+async function probeLocalModel({
+  model,
+  host = '127.0.0.1',
+  port = 11434,
+  timeoutMs = 30000,
+  fetch = globalThis.fetch,
+  llm = null,
+  useLangChain: useFlag,
+} = {}) {
   const t0 = Date.now();
   if (!model) return { ok: false, ms: 0, error: 'no local model configured' };
+  const useLc = Boolean(llm) || (fetch === globalThis.fetch && useLangChain(useFlag));
   try {
+    if (useLc) {
+      const chatModel = llm || createChatOllama({ host, port, model, temperature: 0, numPredict: 5 });
+      await chatModel.invoke('Reply with: ok', { signal: AbortSignal.timeout(timeoutMs) });
+      return { ok: true, ms: Date.now() - t0 };
+    }
     const res = await fetch(`http://${host}:${port}/api/generate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
