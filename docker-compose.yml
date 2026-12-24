@@ -1,0 +1,45 @@
+services:
+  pg:
+    image: postgres:16-alpine
+    container_name: n8n-postgres
+    environment:
+      - POSTGRES_USER=n8n_user
+      - POSTGRES_PASSWORD=secret_n8n_password
+      - POSTGRES_DB=n8n_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+
+  n8n:
+    image: node:20-alpine  
+    container_name: n8n-main
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - N8N_HOST_URL=https://n8n.mytestbed.tech
+      - WEBHOOK_URL=https://n8n.mytestbed.webhook.com
+      - DB_TYPE=postgres
+      - DB_HOST=localhost  # Changed to localhost instead of pg.mytestbed.tech
+      - DB_PORT=5432
+      - DB_USER=n8n_user
+      - DB_PASSWORD=secret_n8n_password
+      - DB_NAME=n8n_db
+    volumes:
+      - ./n8n_data:/data
+    networks:
+      - frontend
+      - backend
+    ports:
+      - "5678:5678"
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+
+volumes:
+  postgres_data:
