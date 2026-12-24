@@ -506,13 +506,12 @@ async function pollOpenclawStatus() {
   if (openclawPollInFlight) return;
   openclawPollInFlight = true;
   try {
-    const [sessionsResult, tasksResult] = await Promise.all([
-      runOpenclaw(['sessions', '--all-agents', '--json']),
-      runOpenclaw(['tasks', 'list', '--json']),
-    ]);
+    const sessionsResult = await runOpenclaw(['sessions', '--all-agents', '--json']);
 
     const sessions = sessionsResult.sessions || [];
-    const tasks = tasksResult.tasks || [];
+    // OpenClaw 2026.12.x removed the `tasks` CLI command; avoid failing the
+    // whole status poll with `OpenClaw does not know the command "tasks"`.
+    const tasks = [];
     const pending = tasks.filter((t) => t.status === 'queued' || t.status === 'running');
 
     // A session "reset" is a fresh sessionId taking over an existing
