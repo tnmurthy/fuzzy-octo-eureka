@@ -8,6 +8,7 @@ const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFileSync } = require('child_process');
 const { getHostSpecs } = require('./host-specs');
 
 const DASHBOARD_DIR = __dirname;
@@ -47,18 +48,35 @@ function writeDaemonLog(msg, level = 'INFO') {
   } catch (_) {}
 }
 
+function isTelemetryPid(pid) {
+  try {
+    process.kill(pid, 0);
+  } catch (_) {
+    return false;
+  }
+  if (process.platform === 'win32') return true;
+  try {
+    const cmd = execFileSync('ps', ['-p', String(pid), '-o', 'command='], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return /telemetry-daemon\.js/.test(cmd);
+  } catch (_) {
+    // If ps is unavailable, fall back to liveness check.
+    return true;
+  }
+}
+
 function acquireLock() {
   if (fs.existsSync(LOCK_FILE)) {
     try {
       const existingPid = parseInt(fs.readFileSync(LOCK_FILE, 'utf8').trim(), 10);
-      if (existingPid && !isNaN(existingPid)) {
-        try {
-          process.kill(existingPid, 0); // Check if process is alive
+      if (existingPid && !isNaN(existingPid) && existingPid !== process.pid) {
+        if (isTelemetryPid(existingPid)) {
           console.error(`[error] Telemetry daemon is already running under PID ${existingPid}.`);
           return false;
-        } catch (_) {
-          // Process not alive; stale lockfile
         }
+        writeDaemonLog(`Reclaiming stale lockfile (PID ${existingPid} is not telemetry-daemon).`, 'WARN');
       }
     } catch (_) {}
   }
@@ -73,7 +91,9 @@ function acquireLock() {
 
 function releaseLock() {
   try {
-    if (fs.existsSync(LOCK_FILE)) fs.unlinkSync(LOCK_FILE);
+    if (!fs.existsSync(LOCK_FILE)) return;
+    const owner = parseInt(fs.readFileSync(LOCK_FILE, 'utf8').trim(), 10);
+    if (owner === process.pid) fs.unlinkSync(LOCK_FILE);
   } catch (_) {}
 }
 
