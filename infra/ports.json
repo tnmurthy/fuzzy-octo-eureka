@@ -22,7 +22,7 @@
       "runtime": "docker",
       "bind": "127.0.0.1",
       "health": "http://127.0.0.1:3000/",
-      "note": "Container openhands-canvas (note: unused DishaWeb also configured on :3000)"
+      "note": "Container openhands-canvas"
     },
     {
       "name": "CanvasGate",
