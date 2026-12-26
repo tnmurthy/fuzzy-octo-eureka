@@ -10,6 +10,8 @@
 //        --allow-paid  --keep (keep temp repos of passed tasks too)
 //        --no-record (do not save to the ledger)  --json
 //        --min-pass <n|ratio>  gate on >=n tasks passing (ratio 0..1 or count), not all
+//        --judge  score each run with lib/langchain/eval-judge.js (optional rubric)
+//        --judge-model <name>  override Ollama model for --judge
 //
 // Paid agents (dispatch-cap.js PAID_AGENTS) need --allow-paid and still obey
 // the daily paid-run cap: today's paid runs in the dashboard's run log plus
@@ -24,7 +26,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 function parseArgs(argv) {
-  const o = { agent: 'hermes', tasks: [], allowPaid: false, keep: false, record: true, json: false, list: false, minPass: undefined };
+  const o = { agent: 'hermes', tasks: [], allowPaid: false, keep: false, record: true, json: false, list: false, minPass: undefined, judge: false, judgeModel: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--agent') o.agent = argv[++i];
@@ -34,6 +36,8 @@ function parseArgs(argv) {
     else if (a === '--no-record') o.record = false;
     else if (a === '--json') o.json = true;
     else if (a === '--list') o.list = true;
+    else if (a === '--judge') o.judge = true;
+    else if (a === '--judge-model') o.judgeModel = argv[++i];
     else if (a === '--min-pass') o.minPass = parseMinPass(argv[++i]);
     else throw new Error(`unknown flag: ${a}`);
   }
@@ -93,7 +97,8 @@ function makePaidGuard({ agent, allowPaid, runFiles, cap, PAID_AGENTS, checkDisp
 
 function formatRow(r) {
   const cost = r.costUsd ? `$${r.costUsd.toFixed(4)}` : '$0';
-  return `${r.passed ? 'PASS' : 'FAIL'}  ${String(r.score).padStart(3)}/100  ${r.challengeId.padEnd(26)} turns ${String(r.turns).padStart(2)}  ${(r.durationMs / 1000).toFixed(0).padStart(4)}s  ${cost.padStart(8)}  ${r.details.status}`;
+  const judge = r.details && r.details.judge ? `  judge ${r.details.judge.score}/5` : '';
+  return `${r.passed ? 'PASS' : 'FAIL'}  ${String(r.score).padStart(3)}/100  ${r.challengeId.padEnd(26)} turns ${String(r.turns).padStart(2)}  ${(r.durationMs / 1000).toFixed(0).padStart(4)}s  ${cost.padStart(8)}  ${r.details.status}${judge}`;
 }
 
 async function main() {
@@ -149,12 +154,21 @@ async function main() {
     if (!o.json) console.error(`local model answered in ${probe.ms} ms`);
   }
 
+  const aiCallsFile = path.join(ROOT, 'logs', 'ai-calls.jsonl');
+  const { recordAiCall } = o.judge ? require('../team-store/ai-ledger') : { recordAiCall: () => {} };
   const results = [];
   for (const task of tasks) {
     const gate = checkPaid();
     if (!gate.ok) { console.error(`stopped before ${task.id}: ${gate.error}`); break; }
     if (!o.json) console.error(`… ${task.id} (${o.agent})`);
-    const raw = await runTask(task, { agent: o.agent, runsDir, keep: o.keep });
+    const raw = await runTask(task, {
+      agent: o.agent,
+      runsDir,
+      keep: o.keep,
+      judge: o.judge,
+      judgeModel: o.judgeModel,
+      judgeRecord: (entry) => recordAiCall(aiCallsFile, entry),
+    });
     const rec = evalHarness.recordBenchmarkResult(
       { ...raw, details: { ...raw.details, targetTurns: task.targetTurns } },
       { ledgerDB }

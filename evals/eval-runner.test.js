@@ -158,8 +158,11 @@ echo '{"type":"result","subtype":"success","result":"done","is_error":false,"tot
 
 test('scripts/eval.js: flags and task selection', () => {
   assert.deepEqual(parseArgs(['--agent', 'claude', '--task', 'a,b', '--task', 'c', '--allow-paid', '--no-record']), {
-    agent: 'claude', tasks: ['a', 'b', 'c'], allowPaid: true, keep: false, record: false, json: false, list: false, minPass: undefined,
+    agent: 'claude', tasks: ['a', 'b', 'c'], allowPaid: true, keep: false, record: false, json: false, list: false, minPass: undefined, judge: false, judgeModel: undefined,
   });
+  const j = parseArgs(['--judge', '--judge-model', 'gemma3:4b']);
+  assert.equal(j.judge, true);
+  assert.equal(j.judgeModel, 'gemma3:4b');
   assert.throws(() => parseArgs(['--agent', '../x']), /--agent/);
   assert.throws(() => parseArgs(['--rm']), /unknown flag/);
   assert.equal(selectTasks(TASKS, []).length, TASKS.length);
@@ -216,4 +219,43 @@ test('model preflight: answers, stuck, unreachable, model from config', async ()
   assert.equal((await probeLocalModel({ model: null })).ok, false);
   assert.equal(hermesModel({ HERMES_MODEL: 'x:1b' }), 'x:1b');
   assert.match(hermesModel({}), /\S+/);
+});
+
+test('runTask attaches optional eval-judge verdict without altering deterministic pass/fail', async () => {
+  const task = TASKS.find((t) => t.id === 'security-auth-timing');
+  const work = tmp('evaljudge-');
+  const seen = [];
+  const r = await runner.runTask(task, {
+    agent: 'claude',
+    runsDir: path.join(work, 'runs'),
+    workRoot: work,
+    dispatch: fakeDispatch((wt) => fs.cpSync(task.solutionDir, wt, { recursive: true, force: true })),
+    judge: async (input) => {
+      seen.push(input);
+      return {
+        verdict: { score: 5, passed: true, strengths: ['constant-time compare'], issues: [], reasoning: 'Clean fix.' },
+        source: 'langchain',
+        model: 'gemma3:4b',
+      };
+    },
+    judgeModel: 'gemma3:4b',
+  });
+  assert.equal(r.passed, true);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].model, 'gemma3:4b');
+  assert.match(seen[0].output, /grader_passed=true/);
+  assert.equal(r.details.judge.score, 5);
+  assert.equal(r.details.judge.source, 'langchain');
+
+  const work2 = tmp('evaljudge-err-');
+  const r2 = await runner.runTask(task, {
+    agent: 'claude',
+    runsDir: path.join(work2, 'runs'),
+    workRoot: work2,
+    dispatch: fakeDispatch((wt) => fs.cpSync(task.solutionDir, wt, { recursive: true, force: true })),
+    judge: async () => { throw new Error('judge timeout'); },
+  });
+  assert.equal(r2.passed, true, 'judge error must not flip a passing deterministic grader');
+  assert.equal(r2.details.judge.source, 'error');
+  assert.match(r2.details.judge.issues[0], /judge timeout/);
 });

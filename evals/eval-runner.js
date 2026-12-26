@@ -164,6 +164,40 @@ async function runTask(task, o) {
   }
 
   const removeAfter = test.passed && !o.keep;
+  let judge = undefined;
+  if (o.judge) {
+    const claudeRes = readJson(path.join(o.runsDir, `${runId}.claude.json`));
+    const hermesRes = readJson(path.join(o.runsDir, `${runId}.hermes.json`));
+    let candidateOutput = (claudeRes && claudeRes.result) || (hermesRes && hermesRes.result) || '';
+    if (!candidateOutput) {
+      try { candidateOutput = fs.readFileSync(path.join(o.runsDir, `${runId}.log`), 'utf8').slice(-4000); } catch (_) { candidateOutput = ''; }
+    }
+    const judgeInput = {
+      task: task.prompt,
+      rubric: task.rubric || 'Solution is correct, minimal, safe, verified with tests, and follows repository conventions.',
+      output: `${candidateOutput}\n\n[grader_passed=${test.passed}]\n${test.output.slice(-1500)}`,
+      ...(o.judgeModel ? { model: o.judgeModel } : {}),
+      ...(o.judgeRecord ? { record: o.judgeRecord } : {}),
+    };
+    try {
+      const fn = typeof o.judge === 'function' ? o.judge : require('../lib/langchain/eval-judge').judgeOutput;
+      const judged = await fn(judgeInput);
+      if (judged && judged.verdict) {
+        judge = {
+          score: judged.verdict.score,
+          passed: judged.verdict.passed,
+          strengths: judged.verdict.strengths || [],
+          issues: judged.verdict.issues || [],
+          reasoning: judged.verdict.reasoning || '',
+          source: judged.source || 'unknown',
+          model: judged.model || o.judgeModel || null,
+          ...(judged.fallbackReason ? { fallbackReason: judged.fallbackReason } : {}),
+        };
+      }
+    } catch (err) {
+      judge = { score: 1, passed: false, strengths: [], issues: [String(err.message || 'judge error').slice(0, 160)], reasoning: 'Judge failed without affecting deterministic grade.', source: 'error', model: o.judgeModel || null };
+    }
+  }
   const result = {
     challengeId: task.id,
     agent: o.agent,
@@ -183,6 +217,7 @@ async function runTask(task, o) {
       fallback: record.fallback,
       testTimedOut: test.timedOut,
       testOutputTail: test.output.slice(-OUTPUT_TAIL_CHARS),
+      ...(judge ? { judge } : {}),
       kept: removeAfter ? undefined : root,
     },
   };
