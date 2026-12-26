@@ -36,6 +36,20 @@ function createApprovalsApi({ store, isLocal, isAdmin, actorOf = () => 'unknown'
       body((b) => reply(store.request({ runId: b.runId, token: b.token, tool: b.tool, input: b.input })));
       return true;
     }
+    if (p === '/api/agents/approvals/gate-review' && req.method === 'POST') {
+      if (!isLocal(req)) { sendJson(res, 403, { ok: false, error: 'local only' }); return true; }
+      body((b) => reply(store.requestGateReview({
+        runId: b.runId,
+        repo: b.repo,
+        level: b.level,
+        evalScore: b.evalScore,
+        minEvalScore: b.minEvalScore,
+        verdict: b.verdict,
+        flags: b.flags,
+        branch: b.branch,
+      })));
+      return true;
+    }
     if (p === '/api/agents/approvals/status' && req.method === 'GET') {
       if (!isLocal(req)) { sendJson(res, 403, { ok: false, error: 'local only' }); return true; }
       reply(store.status({

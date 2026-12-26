@@ -83,3 +83,28 @@ test('a run cannot read another run\'s request', () => {
   const r = store.request({ runId: 'run-1', token, ...bash('ls') }).request;
   assert.equal(store.status({ id: r.id, runId: 'run-2', token: other }).status, 404);
 });
+
+test('eval-gate review cards deduplicate by runId and never touch alwaysAllow', () => {
+  const { store } = setup();
+  const first = store.requestGateReview({
+    runId: 'run-eg-1',
+    repo: 'app',
+    level: 'auto',
+    evalScore: 42,
+    minEvalScore: 60,
+    verdict: 'REJECTED',
+    flags: ['unverified-edit'],
+    branch: 'agent/issue-9',
+  });
+  assert.equal(first.ok, true);
+  assert.equal(first.request.kind, 'eval_gate');
+  assert.match(first.request.summary, /42\/100 < 60/);
+
+  const dup = store.requestGateReview({ runId: 'run-eg-1', repo: 'app', evalScore: 42, minEvalScore: 60 });
+  assert.equal(dup.deduplicated, true);
+  assert.equal(dup.request.id, first.request.id);
+
+  const decided = store.decide({ id: first.request.id, decision: 'allow', remember: true, actor: 'sriad' });
+  assert.equal(decided.request.status, 'allowed');
+  assert.deepEqual(store.alwaysAllow(), {});
+});

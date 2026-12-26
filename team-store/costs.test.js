@@ -82,3 +82,30 @@ test('advice d: expensive dispatches', () => {
 test('advice e: nothing to do', () => {
   assert.deepEqual(advice(base()), ['No action needed.']);
 });
+
+test('efficiencyByTrace joins calls and runs by trace_id and handles free local runs', () => {
+  const { efficiencyByTrace } = require('./costs');
+  const calls = [
+    { trace_id: 'tr-paid', run_id: 'r1', input_tokens: 1000, output_tokens: 500, cost_usd: 0.25 },
+    { trace_id: 'tr-paid', run_id: 'r1-fix', input_tokens: 500, output_tokens: 200, cost_usd: 0.25 },
+    { trace_id: 'tr-free', run_id: 'r2', input_tokens: 0, output_tokens: 800, cost_usd: 0 },
+  ];
+  const runs = [
+    { id: 'r1', trace_id: 'tr-paid', agent: 'claude', status: 'done', eval_score: 90, gate_verdict: 'PASSED', started_at: '2026-12-26T10:00:00Z' },
+    { id: 'r2', trace_id: 'tr-free', agent: 'hermes', status: 'done', eval_score: 82, gate_verdict: 'PASSED', started_at: '2026-12-26T11:00:00Z' },
+    { id: 'r3', agent: 'claude', status: 'done' },
+  ];
+  const eff = efficiencyByTrace(calls, runs);
+  assert.equal(eff.tracesTracked, 2);
+  assert.equal(eff.totalScoredCostUsd, 0.5);
+  assert.equal(eff.avgEvalScore, 86);
+  assert.equal(eff.avgScorePerDollar, 180);
+  const free = eff.byTrace.find((x) => x.trace_id === 'tr-free');
+  const paid = eff.byTrace.find((x) => x.trace_id === 'tr-paid');
+  assert.equal(free.scorePerDollar, null);
+  assert.equal(free.freePass, true);
+  assert.equal(paid.costUsd, 0.5);
+  assert.equal(paid.tokens, 2200);
+  assert.equal(paid.calls, 2);
+  assert.equal(paid.scorePerDollar, 180);
+});

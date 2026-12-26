@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { evaluateRun } = require('./eval-gate');
+const { evaluateRun, gateDecision } = require('./eval-gate');
 
 test('eval-gate: clean edit with verification and test file scores >= 80 PASSED', () => {
   const logText = [
@@ -97,4 +97,15 @@ test('eval-gate: CLI writes eval.json and outputs compact JSON', () => {
   assert.equal(parsed.trace_id, 'trace-abc-123');
   assert.equal(saved.trace_id, 'trace-abc-123');
   assert.equal(saved.trajectory_ok, true);
+});
+
+test('gateDecision enforces tier-aware Phase B policy across modes', () => {
+  assert.equal(gateDecision({ level: 'review', evalScore: 10, minEvalScore: 80, mode: 'block' }).action, 'shadow');
+  assert.equal(gateDecision({ level: 'readonly', evalScore: 10, minEvalScore: 80, mode: 'approval' }).blocked, false);
+  assert.equal(gateDecision({ level: 'auto', evalScore: 75, minEvalScore: 60, mode: 'block' }).action, 'allow');
+  assert.equal(gateDecision({ level: 'auto', evalScore: 55, minEvalScore: 60, mode: 'flag' }).blocked, false);
+  assert.equal(gateDecision({ level: 'auto', evalScore: 55, minEvalScore: 60, mode: 'flag' }).action, 'flag');
+  assert.equal(gateDecision({ level: 'auto', evalScore: 55, minEvalScore: 60, mode: 'approval' }).action, 'needs_approval');
+  assert.equal(gateDecision({ level: 'auto', evalScore: 55, minEvalScore: 60, mode: 'approval' }).blocked, true);
+  assert.equal(gateDecision({ level: 'auto', evalScore: 55, minEvalScore: 60, mode: 'block' }).action, 'block');
 });

@@ -67,3 +67,22 @@ test('a decision must be same-site JSON', async () => {
   const list = await call(api, { url: '/api/agents/approvals' });
   assert.deepEqual(list.payload.alwaysAllow, { app: ['Bash:make'] });
 });
+
+test('gate-review endpoint is local-only and files an eval_gate approval card', async () => {
+  const remote = setup({ local: false });
+  const denied = await call(remote.api, {
+    method: 'POST',
+    url: '/api/agents/approvals/gate-review',
+    body: { runId: 'run-g', repo: 'app', evalScore: 40, minEvalScore: 60 },
+  });
+  assert.equal(denied.status, 403);
+
+  const local = setup({ local: true });
+  const created = await call(local.api, {
+    method: 'POST',
+    url: '/api/agents/approvals/gate-review',
+    body: { runId: 'run-g', repo: 'app', evalScore: 40, minEvalScore: 60, verdict: 'REJECTED', flags: ['unverified-edit'] },
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.payload.request.kind, 'eval_gate');
+});

@@ -104,4 +104,81 @@ function advice({ summary, auto, limits, paidCallsToday, localFirstEnabled }) {
   return out.length ? out : ['No action needed.'];
 }
 
-module.exports = { summarizeCalls, paidCallsSince, autoStats, advice, fromTeamRow };
+function efficiencyByTrace(calls, runs, { limit = 20 } = {}) {
+  const byTraceCost = new Map();
+  for (const c of calls || []) {
+    const key = c && (c.trace_id || c.run_id);
+    if (!key) continue;
+    const prev = byTraceCost.get(key) || { costUsd: 0, tokens: 0, calls: 0 };
+    prev.costUsd += num(c.cost_usd);
+    prev.tokens += num(c.input_tokens) + num(c.output_tokens);
+    prev.calls += 1;
+    byTraceCost.set(key, prev);
+  }
+
+  const byTraceRun = new Map();
+  for (const r of runs || []) {
+    if (!r) continue;
+    const key = r.trace_id || r.id;
+    if (!key) continue;
+    const prev = byTraceRun.get(key);
+    const hasScore = Number.isFinite(Number(r.eval_score));
+    if (!prev) {
+      byTraceRun.set(key, {
+        trace_id: key,
+        agent: r.agent || 'unknown',
+        eval_score: hasScore ? Number(r.eval_score) : null,
+        gate_verdict: r.gate_verdict || null,
+        started_at: r.started_at || r.finished_at || '',
+        status: r.status || 'unknown',
+      });
+    } else if (hasScore && (!Number.isFinite(prev.eval_score) || String(r.finished_at || '') >= String(prev.started_at || ''))) {
+      prev.eval_score = Number(r.eval_score);
+      prev.gate_verdict = r.gate_verdict || prev.gate_verdict;
+      prev.agent = r.agent || prev.agent;
+      prev.status = r.status || prev.status;
+    }
+  }
+
+  const allKeys = new Set([...byTraceRun.keys()]);
+  const rows = [];
+  for (const key of allKeys) {
+    const r = byTraceRun.get(key);
+    if (!Number.isFinite(r.eval_score)) continue;
+    const cost = byTraceCost.get(key) || { costUsd: 0, tokens: 0, calls: 0 };
+    const costUsd = round4(cost.costUsd);
+    rows.push({
+      trace_id: key,
+      agent: r.agent,
+      status: r.status,
+      eval_score: r.eval_score,
+      gate_verdict: r.gate_verdict,
+      costUsd,
+      tokens: cost.tokens,
+      calls: cost.calls,
+      freePass: costUsd === 0 && r.eval_score >= 60,
+      scorePerDollar: costUsd > 0 ? Math.round((r.eval_score / costUsd) * 100) / 100 : null,
+      at: r.started_at,
+    });
+  }
+
+  rows.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const totalScoredCostUsd = round4(rows.reduce((s, r) => s + r.costUsd, 0));
+  const avgEvalScore = rows.length
+    ? Math.round((rows.reduce((s, r) => s + r.eval_score, 0) / rows.length) * 10) / 10
+    : null;
+  const paidRows = rows.filter((r) => r.costUsd > 0);
+  const paidScoreSum = paidRows.reduce((s, r) => s + r.eval_score, 0);
+  const paidCostSum = paidRows.reduce((s, r) => s + r.costUsd, 0);
+  const avgScorePerDollar = paidCostSum > 0 ? Math.round((paidScoreSum / paidCostSum) * 100) / 100 : null;
+
+  return {
+    tracesTracked: rows.length,
+    totalScoredCostUsd,
+    avgEvalScore,
+    avgScorePerDollar,
+    byTrace: rows.slice(0, limit),
+  };
+}
+
+module.exports = { summarizeCalls, paidCallsSince, autoStats, advice, fromTeamRow, efficiencyByTrace };

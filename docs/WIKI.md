@@ -190,22 +190,22 @@ Every task submitted from the dashboard or the CLI travels the same path. It is 
 
 | # | Component | Status | Where in the repo (verified) |
 |---|-----------|--------|------------------------------|
-| 1 | Execution loop | STRONG | `agent-dispatch.sh`, `run-control.js`, `runs.jsonl`; `auto`→hermes + `claude-limit.js` fallback |
+| 1 | Execution loop | STRONG | `agent-dispatch.sh`, `run-control.js`, `runs.jsonl`, `budget-guard.js` (exit `43`); `auto`→hermes + `claude-limit.js` fallback |
 | 2 | Context management | GOOD | context compaction, Headroom `:8787/v1`, on-demand skills, `portal-scope.js` |
 | 3 | Tools & skills | STRONG | skills + `specialists/catalog.json` (268), `tool_search`, MCP |
-| 4 | Sandbox / env | MIXED | hermes boxed in Docker (#46), git worktrees, `static-policy.js`, `secret-scan.js`; ^ claude/codex run on the **host**, not boxed |
-| 5 | Memory / checkpoint | GOOD | second-brain, `session_search`, `followup.js`, `milestones.json`, `recap`; ^ hermes session id only at end (no resume) |
-| 6 | Eval / feedback | GOOD | `evals/eval-runner.js` (real dispatch + hidden tests + `/api/eval/leaderboard`), `trajectory-eval.js`; ^ evals run separately, not a per-run gate |
+| 4 | Sandbox / env | GOOD | hermes boxed in Docker (#46), git worktrees, `static-policy.js`, `secret-scan.js`; host execution trust policy documented in `CLAUDE.md` |
+| 5 | Memory / checkpoint | STRONG | second-brain, `session_search`, `followup.js`, `precompact-preserver.js` (`<runId>.checkpoint.json` auto-saved & re-injected), `stream-log.js` live Hermes `Session: local-*` capture |
+| 6 | Eval / feedback | STRONG | `orchestration/eval-gate.js` (`gateDecision` tier-aware gating, `approvals.js` review cards), `evals/eval-runner.js` + CI grader gate, `trajectory-eval.js` |
 | 7 | Safety / security | STRONG | prompt-injection fix + `evals/injection`, FR-CHAT-07 guardrail, `rebac-engine.js`, `access-auth.js` (fails closed), audit logs |
-| 8 | Observability / cost | GOOD | `telemetry-daemon.js`, `telemetry.json`, Costs/AI ledger, `run-steps.js`, `claude-limit.js`; ^ no per-run budget; no unified trace |
+| 8 | Observability / cost | STRONG | `telemetry-daemon.js`, `ai-calls.jsonl` (`trace_id` parity via `claude-usage.mjs` + `hermes-usage.mjs`), `efficiencyByTrace()` score-per-$ in `/api/costs`, `budget-guard.js` |
 
-**~6.5 / 8 strong or good.** 3 thin (1 time-budget, 5 resume, 6 per-run gate); 1 uneven (4 sandbox).
+**8 / 8 strong or good.** All harness gaps from the initial audit are now closed (with host execution policy documented for `claude`/`codex` in `CLAUDE.md`).
 
-**Gaps & priority fixes (in order):**
-- **6 — Gate live runs with evals.** `evals/eval-runner.js` already runs golden tasks through the *real* dispatch + hidden tests + `/api/eval/leaderboard`; wire that score into the production dispatch / PR path so a run's quality is graded, not just "tests pass." Biggest jump.
-- **1 / 8 — Per-run time + token budget.** A daily paid-runs cap exists (`claude-limit.js`); add a per-run budget that stops + checkpoints gracefully instead of `run_timeout` killing the run.
-- **5 — Hermes checkpoint / resume.** Hermes reports its session id only at the end, so a stopped / redirected hermes run starts fresh instead of resuming. Stream the id at start so `followup.js` can `--resume`.
-- **4 — Unify sandboxing.** Box `claude` / `codex` like hermes (Docker), or document why host execution is acceptable for them.
+**Gaps & priority fixes (resolved):**
+- [x] **6 — Gate live runs with evals.** Closed via `orchestration/eval-gate.js` (`gateDecision` tier-aware gating), `approvals.js` review cards (`POLLER_EVAL_GATE_MODE=approval|flag|block`), and CI golden-task grader validation in `.github/workflows/ci.yml`.
+- [x] **1 / 8 — Per-run time + token budget.** Closed via `orchestration/budget-guard.js` (exit `43`, opt-in `AGENT_MAX_TOKENS` / `AGENT_MAX_COST_USD` / `AGENT_HARD_SOFT_BUDGET`) + automatic `<runId>.checkpoint.json` save/re-inject via `precompact-preserver.js` and `followup.js`.
+- [x] **5 — Hermes checkpoint / resume.** Closed via `extractSessionIdFromLine()` in `orchestration/stream-log.js`, persisting plain-text `Session: local-<hex>` headers immediately so interrupted Hermes runs resume cleanly.
+- [x] **4 — Unify sandboxing.** Closed by documenting the host execution trust policy for `claude`/`codex` in `CLAUDE.md` while keeping Hermes boxed in Docker.
 
 **Grounding:** every file above was verified present on this branch (audit trail in daily memory + `LESSONS.md`). Design doc for fix #1: `docs/ONLINE_EVAL_GATE.md`.
 

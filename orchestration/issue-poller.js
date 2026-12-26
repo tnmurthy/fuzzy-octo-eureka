@@ -18,6 +18,7 @@
 // tested with stubs; the bottom of this file wires the real ones.
 
 const crypto = require('crypto');
+const { gateDecision } = require('./eval-gate');
 
 const LABELS = {
   ready: 'agent:ready',
@@ -151,6 +152,10 @@ function createPoller(deps) {
     // Minimum deterministic eval_score (0-100) required before pushing / opening a PR.
     // Runs without an eval_score (e.g. legacy runs or unit test stubs) are not blocked.
     minEvalScore = 60,
+    // Phase B gate mode: 'block' (default) | 'approval' | 'flag' | 'off'.
+    evalGateMode = 'block',
+    // Optional callback to file an approvals.js gate review card when mode === 'approval'.
+    requestGateApproval = null,
     readLog = () => '',
     // (cwd, base, head) => findings: refuses a push whose commits carry a
     // secret (secret-scan.js). Default: no scan (tests).
@@ -284,9 +289,42 @@ function createPoller(deps) {
     if (run.status === 'done' && commits > 0) {
       const hasEvalScore = run.eval_score !== undefined && Number.isFinite(Number(run.eval_score));
       const evalScore = hasEvalScore ? Number(run.eval_score) : null;
-      if (minEvalScore > 0 && evalScore !== null && evalScore < minEvalScore) {
-        const flags = Array.isArray(run.trajectory_flags) ? run.trajectory_flags : [];
+      const flags = Array.isArray(run.trajectory_flags) ? run.trajectory_flags : [];
+      const decision = gateDecision({
+        level: job.level || run.level || 'auto',
+        evalScore,
+        minEvalScore,
+        mode: evalGateMode,
+      });
+      if (decision.blocked) {
         const flagLine = flags.length ? `\n\nTrajectory flags to fix:\n${flags.map((f) => `- \`${f}\``).join('\n')}` : '';
+        if (decision.action === 'needs_approval') {
+          let approvalNote = '';
+          if (requestGateApproval) {
+            try {
+              const ap = await requestGateApproval({
+                runId,
+                repo: job.name || repo,
+                level: job.level || run.level || 'auto',
+                evalScore,
+                minEvalScore,
+                verdict: run.gate_verdict || 'REJECTED',
+                flags,
+                branch,
+              });
+              if (ap && ap.request && ap.request.id) {
+                approvalNote = `\n\nApproval card: \`${ap.request.id}\` on \`/agents\`.`;
+              }
+            } catch (err) {
+              approvalNote = `\n\n(Could not file approval card: ${err.message})`;
+            }
+          }
+          await github.ensureLabel(repo, { name: LABELS.needsConfirm, color: 'e99695', description: 'Held by safety triage pending owner confirmation' });
+          await setLabel(repo, number, LABELS.running, LABELS.needsConfirm);
+          await github.comment(repo, number, `Run \`${runId}\` (\`${job.agent}\`) finished, but the eval gate routed PR creation for human approval (\`eval_score=${evalScore}/100\`, minimum \`${minEvalScore}\`, verdict \`${run.gate_verdict || 'REJECTED'}\`).${flagLine}${approvalNote}\n\nThe branch \`${branch}\` stays in the worktree on the agent host.`);
+          log(`[poller] ${repo}#${number} PR routed to eval-gate approval: score=${evalScore} < ${minEvalScore}`);
+          return; // keep the worktree for inspection
+        }
         await setLabel(repo, number, LABELS.running, LABELS.failed);
         await github.comment(repo, number, `Run \`${runId}\` (\`${job.agent}\`) finished, but the eval gate held PR creation (\`eval_score=${evalScore}/100\`, minimum \`${minEvalScore}\`, verdict \`${run.gate_verdict || 'REJECTED'}\`).${flagLine}\n\nThe branch \`${branch}\` stays in the worktree on the agent host for inspection or retry.`);
         log(`[poller] ${repo}#${number} PR blocked by eval gate: score=${evalScore} < ${minEvalScore}`);
@@ -300,11 +338,14 @@ function createPoller(deps) {
         return; // keep the worktree for inspection
       }
       git(['push', '-u', 'origin', `${branch}:${branch}`], path);
+      const evalFlagNote = decision.action === 'flag'
+        ? `\n\n> **Eval gate warning:** \`eval_score=${evalScore}/100\` (minimum \`${minEvalScore}\`, verdict \`${run.gate_verdict || 'REJECTED'}\`)${flags.length ? ` · flags: ${flags.map((f) => `\`${f}\``).join(', ')}` : ''}`
+        : '';
       const pr = await github.createPull(repo, {
         head: branch,
         base: job.base,
         title: job.title,
-        body: `Closes #${number}\n\nAgent \`${job.agent}\`, run \`${runId}\`, ${run.duration_s ?? '?'}s, ${commits} commit(s).${job.traceId ? `\n\nTrace: \`${job.traceId}\`` : ''}`,
+        body: `Closes #${number}\n\nAgent \`${job.agent}\`, run \`${runId}\`, ${run.duration_s ?? '?'}s, ${commits} commit(s).${job.traceId ? `\n\nTrace: \`${job.traceId}\`` : ''}${evalFlagNote}`,
       });
       await setLabel(repo, number, LABELS.running, LABELS.review);
       const reviewing = reviewAgent !== 'off';
@@ -601,6 +642,18 @@ if (require.main === module) {
           minEvalScore: Number.isFinite(Number(process.env.POLLER_MIN_EVAL_SCORE))
             ? Number(process.env.POLLER_MIN_EVAL_SCORE)
             : 60,
+          evalGateMode: String(process.env.POLLER_EVAL_GATE_MODE || 'block').trim().toLowerCase(),
+          requestGateApproval: async (payload) => {
+            const res = await fetch(`${DASHBOARD}/api/agents/approvals/gate-review`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(10000),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || `approval HTTP ${res.status}`);
+            return body;
+          },
           // Opt-in LangGraph issue triage behind USE_LANGGRAPH=true.
           triageIssue: require('../lib/langchain/models').useLangGraph()
             ? (() => {

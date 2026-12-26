@@ -124,6 +124,41 @@ function createApprovals({ file, now = Date.now, timeoutMs = DEFAULT_TIMEOUT_MS,
     return { ok: true, request: r };
   }
 
+  /** File a post-run eval-gate review card (never touches always-allow). */
+  function requestGateReview({ runId, repo = 'unknown', level = 'auto', evalScore = 0, minEvalScore = 60, verdict = 'REJECTED', flags = [], branch = '' }) {
+    if (!runId) return { ok: false, status: 400, error: 'runId is required' };
+    expire();
+    const idStr = String(runId);
+    for (const existing of requests.values()) {
+      if (existing.kind === 'eval_gate' && existing.runId === idStr && existing.status === 'pending') {
+        return { ok: true, request: existing, deduplicated: true };
+      }
+    }
+    const t = now();
+    const cleanFlags = Array.isArray(flags) ? flags.map((f) => String(f).slice(0, 80)).slice(0, 10) : [];
+    const flagNote = cleanFlags.length ? ` · flags: ${cleanFlags.join(', ')}` : '';
+    const branchNote = branch ? ` on ${String(branch).slice(0, 120)}` : '';
+    const r = {
+      id: crypto.randomUUID(),
+      kind: 'eval_gate',
+      runId: idStr,
+      repo: String(repo || 'unknown').slice(0, 120),
+      level: String(level || 'auto'),
+      tool: 'eval-gate',
+      summary: `Eval gate held run${branchNote}: ${evalScore}/100 < ${minEvalScore} (${verdict})${flagNote}`.slice(0, MAX_INPUT_CHARS),
+      key: `eval-gate:${idStr}`,
+      createdAt: t,
+      deadline: t + timeoutMs,
+      status: 'pending',
+      reason: null,
+      decidedAt: null,
+      decidedBy: null,
+    };
+    requests.set(r.id, r);
+    onChange(r);
+    return { ok: true, request: r };
+  }
+
   /** A person decides. `remember` adds the exact action to the repo's always-allow list. */
   function decide({ id, decision, remember = false, actor = 'unknown' }) {
     expire();
@@ -131,7 +166,7 @@ function createApprovals({ file, now = Date.now, timeoutMs = DEFAULT_TIMEOUT_MS,
     if (!r) return { ok: false, status: 404, error: 'no such request' };
     if (r.status !== 'pending') return { ok: false, status: 409, error: `already ${r.status}` };
     if (decision !== 'allow' && decision !== 'deny') return { ok: false, status: 400, error: 'decision is allow or deny' };
-    if (decision === 'allow' && remember) {
+    if (decision === 'allow' && remember && r.kind !== 'eval_gate') {
       const list = always[r.repo] || [];
       if (!list.includes(r.key)) {
         if (list.length >= MAX_ALWAYS_ALLOW) {
@@ -170,7 +205,7 @@ function createApprovals({ file, now = Date.now, timeoutMs = DEFAULT_TIMEOUT_MS,
   }
 
   return {
-    registerRun, forgetRun, request, status, decide, removeAlways, pending, recent,
+    registerRun, forgetRun, request, requestGateReview, status, decide, removeAlways, pending, recent,
     alwaysAllow: () => always,
   };
 }

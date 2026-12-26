@@ -30,6 +30,17 @@ function sessionOf(run, readFile = fs.readFileSync) {
   return j && SESSION_RE.test(j.session_id || '') ? j.session_id : null;
 }
 
+/** The PreCompact checkpoint saved next to an interrupted run's log, or null. */
+function checkpointOf(run, readFile = fs.readFileSync) {
+  if (!run || !run.log) return null;
+  try {
+    const parsed = JSON.parse(readFile(String(run.log).replace(/\.log$/, '.checkpoint.json'), 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** Which agent continues a run: hermes stays hermes; claude and auto resume claude. */
 const resumeAgentOf = (run) => (run && run.agent === 'hermes' ? 'hermes' : 'claude');
 
@@ -77,4 +88,4 @@ function switchedHelper({ agent, helper = null, switchTo }) {
   return { agent: switchTo, helper: helper ? switchTo : null };
 }
 
-module.exports = { resolveFollowUp, followUpStatus, sessionOf, resultOf, resumeAgentOf, switchedHelper };
+module.exports = { resolveFollowUp, followUpStatus, sessionOf, checkpointOf, resultOf, resumeAgentOf, switchedHelper };

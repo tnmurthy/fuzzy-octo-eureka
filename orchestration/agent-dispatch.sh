@@ -303,17 +303,23 @@ run_claude() {
      --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DENIED_TOOLS" \
      --model "$CLAUDE_MODEL" --max-turns "$CLAUDE_MAX_TURNS" --output-format stream-json --verbose "${lean[@]}" \
      ${resume[@]+"${resume[@]}"} ${asks[@]+"${asks[@]}"}) \
-    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" node "$(native "$HERE/stream-log.js")" "$(native "$json")"
+    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" \
+      AGENT_MAX_TOKENS="${AGENT_MAX_TOKENS:-0}" AGENT_MAX_COST_USD="${AGENT_MAX_COST_USD:-0}" \
+      SOFT_BUDGET_SECONDS="${soft_budget_s:-0}" AGENT_HARD_SOFT_BUDGET="${AGENT_HARD_SOFT_BUDGET:-0}" \
+      node "$(native "$HERE/stream-log.js")" "$(native "$json")"
   ps=("${PIPESTATUS[@]}")
   rc="${ps[0]:-1}"
   rc_log="${ps[1]:-0}"
   if [ "$rc_log" -eq 42 ]; then
     echo "== loop-guard: aborted run due to repeated failure loop"
     rc=42
+  elif [ "$rc_log" -eq 43 ]; then
+    echo "== budget-guard: aborted run due to per-run budget cap"
+    rc=43
   fi
   rm -f "$mcp_cfg"
   echo "== result"
-  node "$(native "$HERE/claude-usage.mjs")" "$(native "$json")" "$(native "$AI_CALLS_FILE")" "$run_id"
+  node "$(native "$HERE/claude-usage.mjs")" "$(native "$json")" "$(native "$AI_CALLS_FILE")" "$run_id" "$trace_id"
   return "$rc"
 }
 
@@ -509,18 +515,24 @@ run_hermes_unlocked() {
   [ "${AGENT_LOOP_GUARD:-on}" = off ] && loop_abort=0
   (cd "$worktree" && run_timeout "$limit" "$HERMES" chat -q "$run_prompt" --oneshot --format stream-json --in "$worktree" \
       ${model[@]+"${model[@]}"} ${boxed[@]+"${boxed[@]}"} ${resume[@]+"${resume[@]}"} < /dev/null 2>&1) \
-    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" node "$(native "$HERE/stream-log.js")" "$(native "$json")" hermes
+    | AGENT_RUN_ID="$run_id" LOOP_GUARD_ABORT="$loop_abort" \
+      AGENT_MAX_TOKENS="${AGENT_MAX_TOKENS:-0}" AGENT_MAX_COST_USD="${AGENT_MAX_COST_USD:-0}" \
+      SOFT_BUDGET_SECONDS="${soft_budget_s:-0}" AGENT_HARD_SOFT_BUDGET="${AGENT_HARD_SOFT_BUDGET:-0}" \
+      node "$(native "$HERE/stream-log.js")" "$(native "$json")" hermes
   ps=("${PIPESTATUS[@]}")
   rc="${ps[0]:-1}"
   rc_log="${ps[1]:-0}"
   if [ "$rc_log" -eq 42 ]; then
     echo "== loop-guard: aborted run due to repeated failure loop"
     rc=42
+  elif [ "$rc_log" -eq 43 ]; then
+    echo "== budget-guard: aborted run due to per-run budget cap"
+    rc=43
   fi
   if hermes_readonly; then discard_sandbox_changes "$gitfile"
   elif hermes_sandbox_on && [ -n "$gitfile" ]; then commit_sandbox_changes "$gitfile"; fi
   echo "== result"
-  node -e 'try { const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(j.result || "(no answer)"); } catch (_) { console.log("(no result: the run ended early)"); }' "$(native "$json")"
+  node "$(native "$HERE/hermes-usage.mjs")" "$(native "$json")" "$(native "$AI_CALLS_FILE")" "$run_id" "$trace_id" "${HERMES_MODEL:-gemma4:12b}"
   return "$rc"
 }
 
@@ -611,8 +623,10 @@ run_auto() {
     else
       echo "== auto: $LOCAL_AGENT failed (exit $rc) - escalating to claude"
     fi
-    # Stopped from the Agents page: do not escalate to a paid run.
+    # Stopped from the Agents page or halted by budget cap: do not escalate to a paid run.
     [ -n "$stopped" ] && { echo "== auto: stopped"; return 143; }
+    [ "$rc" -eq 143 ] && { echo "== auto: stopped"; return 143; }
+    [ "$rc" -eq 43 ] && { echo "== auto: budget cap reached; skipping escalation"; return 43; }
 
     # Multi-Host Agent Federation: Package handoff packet with diagnostics and patch
     if [ -f "$HERE/agent-handoff.js" ]; then
@@ -651,8 +665,19 @@ commits="$(git -C "$(native "$worktree")" rev-list --count "$base..HEAD" 2>/dev/
 status=done
 [ "$exit_code" -eq 0 ] || status=failed
 [ "$exit_code" -eq 124 ] && status=timed_out
+[ "$exit_code" -eq 43 ] && status=budget_exceeded
 [ -n "$stopped" ] && status=stopped
 rm -f "$pidfile"
+
+checkpoint_args=()
+if [ -f "$HERE/../precompact-preserver.js" ] && { [ "$status" = stopped ] || [ "$status" = timed_out ] || [ "$status" = budget_exceeded ] || [ "$exit_code" -eq 42 ]; }; then
+  ckpt_file="$RUNS_DIR/$run_id.checkpoint.json"
+  if node "$(native "$HERE/../precompact-preserver.js")" extract "$(native "$log")" "$run_id" --json > "$ckpt_file" 2>/dev/null && [ -s "$ckpt_file" ]; then
+    checkpoint_args+=("checkpoint_saved:=true")
+  else
+    rm -f "$ckpt_file"
+  fi
+fi
 
 eval_args=()
 if [ "${AGENT_EVAL_GATE:-on}" != off ] && [ -f "$HERE/eval-gate.js" ]; then
@@ -669,6 +694,11 @@ fi
 
 duration_s=$(( $(date +%s) - started ))
 budget_args=()
+if [ "$status" = budget_exceeded ]; then
+  budget_args+=("budget_exceeded:=true")
+  b_reason="$(node -e 'const fs=require("fs"); for (const f of process.argv.slice(1)) { try { const j=JSON.parse(fs.readFileSync(f,"utf8")); if (j.budget_reason) { console.log(String(j.budget_reason).slice(0,200)); break; } } catch(_){} }' "$(native "$RUNS_DIR/$run_id.claude.json")" "$(native "$RUNS_DIR/$run_id.hermes.json")" 2>/dev/null || true)"
+  [ -n "$b_reason" ] && budget_args+=("budget_reason=$b_reason")
+fi
 if [ "${soft_budget_s:-0}" -gt 0 ] && [ "$duration_s" -ge "$soft_budget_s" ]; then
   echo "== budget-warning: elapsed ${duration_s}s >= soft budget ${soft_budget_s}s (trace_id=${trace_id})" >> "$log"
   budget_args+=("soft_budget_exceeded:=true")
@@ -678,6 +708,7 @@ node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" trace_id="$trace_id" st
   exit_code:="$exit_code" duration_s:="$duration_s" \
   commits_ahead:="$commits" head="$(git -C "$(native "$worktree")" rev-parse --short HEAD)" \
   finished_at="$(iso_date)" ${escalated:+escalated:="$escalated"} ${fallback:+fallback="$fallback"} \
+  ${checkpoint_args[@]+"${checkpoint_args[@]}"} \
   ${budget_args[@]+"${budget_args[@]}"} \
   ${eval_args[@]+"${eval_args[@]}"}
 

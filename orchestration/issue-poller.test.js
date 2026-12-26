@@ -25,7 +25,7 @@ function fakeGitHub(issues = []) {
   };
 }
 
-function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, gitImpl, now = () => 1_000_000, maxConcurrent = 2, authors, reviewAgent = 'off', reviewSpecialist = null, suggestSpecialist = null, triageIssue = null, minEvalScore = 60, readLog, fixRounds = 0, scanSecrets } = {}) {
+function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, gitImpl, now = () => 1_000_000, maxConcurrent = 2, authors, reviewAgent = 'off', reviewSpecialist = null, suggestSpecialist = null, triageIssue = null, minEvalScore = 60, evalGateMode = 'block', requestGateApproval = null, readLog, fixRounds = 0, scanSecrets } = {}) {
   const github = fakeGitHub(issues);
   const gitCalls = [];
   const dispatched = [];
@@ -38,7 +38,7 @@ function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, g
     loadState: () => JSON.parse(JSON.stringify(state)),
     saveState: (s) => { saved = JSON.parse(JSON.stringify(s)); },
     repos: [{ repo: REPO, path: '/work/demo', name: 'demo' }],
-    authors, maxConcurrent, now, log: () => {}, reviewAgent, reviewSpecialist, suggestSpecialist, triageIssue, minEvalScore, readLog, fixRounds, ...(scanSecrets ? { scanSecrets } : {}),
+    authors, maxConcurrent, now, log: () => {}, reviewAgent, reviewSpecialist, suggestSpecialist, triageIssue, minEvalScore, evalGateMode, requestGateApproval, readLog, fixRounds, ...(scanSecrets ? { scanSecrets } : {}),
   });
   return { poller, github, gitCalls, dispatched, saved: () => saved };
 }
@@ -450,4 +450,73 @@ test('triageIssue holds risky issues under agent:needs-confirm without dispatchi
   assert.ok(github.calls.some((c) => c[0] === 'remove' && c[3] === LABELS.ready));
   assert.ok(github.calls.some((c) => c[0] === 'add' && c[3][0] === LABELS.needsConfirm));
   assert.match(commentsOf(github).pop(), /Held by LangGraph triage/);
+});
+
+test('eval gate approval mode routes low-score edit runs to approval card under agent:needs-confirm', async () => {
+  const filed = [];
+  const { poller, github, gitCalls } = setup({
+    state: { active: { r1: job } },
+    evalGateMode: 'approval',
+    requestGateApproval: async (payload) => {
+      filed.push(payload);
+      return { ok: true, request: { id: 'card-42' } };
+    },
+    runs: [{
+      id: 'r1',
+      status: 'done',
+      commits_ahead: 1,
+      eval_score: 48,
+      gate_verdict: 'REJECTED',
+      trajectory_flags: ['unverified-edit'],
+      worktree: '/work/demo--agent-issue-7-x',
+    }],
+  });
+  await poller.tick();
+  assert.equal(filed.length, 1);
+  assert.equal(filed[0].evalScore, 48);
+  assert.ok(!gitCalls.some((a) => a[0] === 'push'));
+  assert.ok(github.calls.some((c) => c[0] === 'add' && c[3][0] === LABELS.needsConfirm));
+  assert.match(commentsOf(github).pop(), /card-42/);
+});
+
+test('eval gate flag mode opens PR with warning callout instead of blocking', async () => {
+  const { poller, github, gitCalls } = setup({
+    state: { active: { r1: job } },
+    evalGateMode: 'flag',
+    runs: [{
+      id: 'r1',
+      status: 'done',
+      commits_ahead: 1,
+      eval_score: 50,
+      gate_verdict: 'REJECTED',
+      trajectory_flags: ['unverified-edit'],
+      worktree: '/w',
+    }],
+    scanSecrets: () => [],
+  });
+  await poller.tick();
+  assert.equal(gitCalls[0][0], 'push');
+  const pullCall = github.calls.find((c) => c[0] === 'pull');
+  assert.ok(pullCall, 'PR should still be created in flag mode');
+  assert.match(pullCall[2].body, /Eval gate warning/);
+  assert.match(pullCall[2].body, /50\/100/);
+});
+
+test('eval gate leaves review-tier runs shadow-only even below minEvalScore', async () => {
+  const { poller, github, gitCalls } = setup({
+    state: { active: { r1: { ...job, level: 'review' } } },
+    evalGateMode: 'block',
+    runs: [{
+      id: 'r1',
+      status: 'done',
+      commits_ahead: 1,
+      eval_score: 20,
+      gate_verdict: 'REJECTED',
+      worktree: '/w',
+    }],
+    scanSecrets: () => [],
+  });
+  await poller.tick();
+  assert.equal(gitCalls[0][0], 'push');
+  assert.ok(github.calls.some((c) => c[0] === 'pull'));
 });

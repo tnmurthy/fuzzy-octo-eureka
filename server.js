@@ -803,13 +803,16 @@ const {
   autoStats,
   advice,
   fromTeamRow,
+  efficiencyByTrace,
 } = require('./team-store/costs');
 const MAX_COST_DAYS = 90;
 function computeCosts(days, wantTeam) {
-  const auto = autoStats(readRuns(RUNS_FILE, 1000).runs || []);
+  const recentRuns = readRuns(RUNS_FILE, 1000).runs || [];
+  const auto = autoStats(recentRuns);
   const midnight = new Date(new Date().toISOString().slice(0, 10)).getTime();
   const build = (source, calls, limits, note) => {
     const summary = summarizeCalls(calls, { days });
+    const efficiency = efficiencyByTrace(calls, recentRuns);
     const paidCallsToday = paidCallsSince(calls, midnight);
     // The hard cap on paid agent runs (dispatch-cap.js), as the next paid
     // dispatch would see it.
@@ -825,6 +828,7 @@ function computeCosts(days, wantTeam) {
       source,
       days,
       summary,
+      efficiency,
       auto,
       limits,
       paidCallsToday,

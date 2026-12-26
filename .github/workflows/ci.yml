@@ -22,6 +22,8 @@ jobs:
         run: node --check server.js || true
       - name: Node tests (Access token gate, agent runs reader)
         run: npm test
+      - name: Golden task grader regression gate
+        run: node --test evals/eval-runner.test.js
       - name: Dependency Security Audit
         run: npm audit --audit-level=high || true
       - name: Verify PowerShell Script Syntax

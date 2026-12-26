@@ -1,7 +1,7 @@
 # Online Eval Gate — Scoring Live Runs (Harness Fix #1)
 
 > Priority 1 of the 4 harness gaps flagged in `wiki.html #sec-harness` / `docs/WIKI.md §2b3`.
-> Status: Phase A IMPLEMENTED (`orchestration/eval-gate.js` + `agent-dispatch.sh` + `/agents/ops`). Phase B–C remain DESIGN.
+> Status: Phase A–C IMPLEMENTED (`orchestration/eval-gate.js`, `approvals.js`, `issue-poller.js`, `claude-usage.mjs`, `hermes-usage.mjs`, `team-store/costs.js`).
 
 ## 1. Why
 
@@ -66,8 +66,9 @@ dashboard shows alongside exit status and that can block a PR merge.
 
 ## 6. Definition of done
 - [x] Phase A live in `agent-dispatch.sh` (`orchestration/eval-gate.js`); `eval_score`, `trajectory_ok`, `gate_verdict`, and `trajectory_flags` recorded to `runs.jsonl` and surfaced on `/agents/ops`.
-- [ ] Phase B threshold + approval routing wired for `edit`-level on one portal.
-- [ ] One golden task wired as a regression gate on the main branch (CI-style).
+- [x] Phase B tier-aware gating (`gateDecision`) + `approvals.js` review-card routing (`POLLER_EVAL_GATE_MODE=approval|flag|block`, read-only/review tiers shadow-only).
+- [x] Phase C unified `trace_id` across `runs.jsonl`, `.eval.json`, `claude-usage.mjs`, `hermes-usage.mjs`, and `efficiencyByTrace()` in `/api/costs`.
+- [x] Golden-task grader regression gate step wired in `.github/workflows/ci.yml` (deterministic fixture-fail / solution-pass validation; live model runs remain in `NightlyEval`).
 
 ## 7. Open questions
 - Score threshold per task class (coding vs docs vs security).

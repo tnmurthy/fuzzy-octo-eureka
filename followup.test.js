@@ -49,3 +49,16 @@ test('switchedHelper: Expert or Free only; the recorded helper follows the switc
   assert.deepEqual(switchedHelper({ agent: 'claude', helper: 'claude', switchTo: 'codex' }), { agent: 'claude', helper: 'claude' });
   assert.deepEqual(switchedHelper({ agent: 'claude', helper: 'claude' }), { agent: 'claude', helper: 'claude' });
 });
+
+test('checkpointOf reads .checkpoint.json beside run log and ignores missing/corrupt files', () => {
+  const { checkpointOf } = require('./followup');
+  const ckpt = { runId: 'h1', summary: '2 finished, 1 pending', completedSteps: ['a'], pendingSteps: ['b'] };
+  const map = {
+    '/runs/h1.checkpoint.json': JSON.stringify(ckpt),
+    '/runs/bad.checkpoint.json': '{not json',
+  };
+  const rf = (p) => { if (!(p in map)) throw new Error('ENOENT'); return map[p]; };
+  assert.deepEqual(checkpointOf(run({ log: '/runs/h1.log' }), rf), ckpt);
+  assert.equal(checkpointOf(run({ log: '/runs/missing.log' }), rf), null);
+  assert.equal(checkpointOf(run({ log: '/runs/bad.log' }), rf), null);
+});

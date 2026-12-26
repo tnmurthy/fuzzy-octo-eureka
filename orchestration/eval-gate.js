@@ -160,4 +160,38 @@ if (require.main === module) {
   process.stdout.write(JSON.stringify(result) + '\n');
 }
 
-module.exports = { evaluateRun, collectWorktreeDiff, parseCliArgs };
+const SHADOW_ONLY_LEVELS = new Set(['review', 'readonly', 'read-only', 'plan', 'answer', 'document']);
+
+/**
+ * Tier-aware Phase B gate policy decision.
+ * - Read-only/review tiers always remain shadow-only (never blocked).
+ * - Mode 'off': disabled. 'flag': warn in PR body only. 'approval': hold for
+ *   human review card (approvals.js). 'block' (default): hold as agent:failed.
+ */
+function gateDecision({ level = 'auto', evalScore, minEvalScore = 60, mode = 'block' } = {}) {
+  const normLevel = String(level || 'auto').toLowerCase();
+  if (SHADOW_ONLY_LEVELS.has(normLevel)) {
+    return { action: 'shadow', blocked: false, reason: `tier "${normLevel}" is shadow-only` };
+  }
+  const normMode = String(mode || 'block').toLowerCase();
+  const threshold = Number(minEvalScore);
+  const score = Number.isFinite(Number(evalScore)) && evalScore !== null && evalScore !== undefined
+    ? Number(evalScore)
+    : null;
+  if (normMode === 'off' || !(threshold > 0) || score === null) {
+    return { action: 'allow', blocked: false, reason: null };
+  }
+  if (score >= threshold) {
+    return { action: 'allow', blocked: false, reason: null };
+  }
+  const reason = `eval_score=${score}/100 below minimum ${threshold}`;
+  if (normMode === 'flag') {
+    return { action: 'flag', blocked: false, reason };
+  }
+  if (normMode === 'approval') {
+    return { action: 'needs_approval', blocked: true, reason };
+  }
+  return { action: 'block', blocked: true, reason };
+}
+
+module.exports = { evaluateRun, collectWorktreeDiff, parseCliArgs, gateDecision, SHADOW_ONLY_LEVELS };

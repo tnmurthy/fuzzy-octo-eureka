@@ -112,6 +112,9 @@ function linkOf(run, active) {
   return null;
 }
 
+const { checkpointOf } = require('./followup');
+const { formatPrecompactPrompt } = require('./precompact-preserver');
+
 const slimRun = (r, active) => ({
   id: r.id,
   agent: r.agent,
@@ -128,6 +131,11 @@ const slimRun = (r, active) => ({
   kind: r.kind || null,
   helper: r.helper || null,
   fallback: r.fallback || null,
+  ...(r.trace_id ? { trace_id: r.trace_id } : {}),
+  ...(r.soft_budget_exceeded === true ? { soft_budget_exceeded: true } : {}),
+  ...(r.budget_exceeded === true ? { budget_exceeded: true } : {}),
+  ...(r.budget_reason ? { budget_reason: r.budget_reason } : {}),
+  ...(r.checkpoint_saved === true ? { hasCheckpoint: true } : {}),
   ...(Number.isFinite(r.eval_score) ? { eval_score: r.eval_score } : {}),
   ...(typeof r.trajectory_ok === 'boolean' ? { trajectory_ok: r.trajectory_ok } : {}),
   ...(r.gate_verdict ? { gate_verdict: r.gate_verdict } : {}),
@@ -159,7 +167,10 @@ function createAgentsApi({ runsFile, stateFile, readRuns, capNow, repos, github,
    */
   async function continueWith(run, task0, by = null, helper = null) {
     const ctx = { by };
-    const task = await withRecap(run.id, task0);
+    const checkpoint = checkpointOf(run);
+    const ckptBlock = checkpoint ? formatPrecompactPrompt(checkpoint) : '';
+    const baseTask = ckptBlock ? `${ckptBlock}\n\n${task0}` : task0;
+    const task = await withRecap(run.id, baseTask);
     const switchTo = helperOf(helper);
     let r = await dispatchRun({ followUpOf: run.id, canAsk: true, task, ...(switchTo ? { switchTo } : {}) }, ctx);
     if (r.status === 400 && /no session/.test(String(r.body && r.body.error)) && run.agent && run.branch && run.repo) {

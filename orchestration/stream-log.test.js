@@ -167,3 +167,56 @@ test('createStreamLoopTracker allows distinct edits to the same file during edit
   assert.match(hit.line, /Oscillation loop detected/);
   assert.doesNotMatch(hit.line, /v2/);
 });
+
+test('extractSessionIdFromLine parses plain-text Hermes Session header', () => {
+  const { extractSessionIdFromLine } = require('./stream-log');
+  assert.equal(
+    extractSessionIdFromLine('Session: local-1a89d6294ded1bc7ad4a4308a988445324e73849e8ff91d50e1c846a017e7467'),
+    'local-1a89d6294ded1bc7ad4a4308a988445324e73849e8ff91d50e1c846a017e7467'
+  );
+  assert.equal(extractSessionIdFromLine('  Session:   local-0123456789abcdef  '), 'local-0123456789abcdef');
+  assert.equal(extractSessionIdFromLine('Session: local-short'), null);
+  assert.equal(extractSessionIdFromLine('random text Session: local-0123456789abcdef'), null);
+});
+
+test('stream-log CLI saves partial Hermes session_id from plain-text Session line when interrupted', () => {
+  const { spawnSync } = require('child_process');
+  const fsx = require('fs');
+  const osx = require('os');
+  const pathx = require('path');
+  const sid = 'local-1a89d6294ded1bc7ad4a4308a988445324e73849e8ff91d50e1c846a017e7467';
+  const out = pathx.join(fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'slog-h-')), 'r.hermes.json');
+  const input = [
+    JSON.stringify({ type: 'system', subtype: 'init', model: '', session_id: '' }),
+    `Session: ${sid}`,
+    JSON.stringify({ type: 'tool_use', name: 'read_file', input: { path: 'a.txt' } }),
+  ].join('\n');
+  const r = spawnSync(process.execPath, [pathx.join(__dirname, 'stream-log.js'), out, 'hermes'], { input, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  const saved = JSON.parse(fsx.readFileSync(out, 'utf8'));
+  assert.deepEqual(saved, { session_id: sid, agent: 'hermes', partial: true });
+});
+
+test('stream-log CLI aborts with exit 43 on token budget exceeded and preserves session_id', () => {
+  const { spawnSync } = require('child_process');
+  const fsx = require('fs');
+  const osx = require('os');
+  const pathx = require('path');
+  const out = pathx.join(fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'slog-bud-')), 'r.claude.json');
+  const input = [
+    { type: 'system', subtype: 'init', session_id: 'sess-budget-1', model: 'claude-sonnet-x' },
+    { type: 'assistant', message: { id: 'm1', usage: { input_tokens: 900, output_tokens: 200 }, content: [{ type: 'text', text: 'Working...' }] } },
+  ].map((e) => JSON.stringify(e)).join('\n');
+  const r = spawnSync(process.execPath, [pathx.join(__dirname, 'stream-log.js'), out, 'claude'], {
+    input,
+    encoding: 'utf8',
+    env: { ...process.env, AGENT_MAX_TOKENS: '1000' },
+  });
+  assert.equal(r.status, 43);
+  assert.match(r.stdout, /🛑 Budget guard tripped:/);
+  const saved = JSON.parse(fsx.readFileSync(out, 'utf8'));
+  assert.equal(saved.budget_tripped, true);
+  assert.equal(saved.is_error, true);
+  assert.equal(saved.session_id, 'sess-budget-1');
+  assert.equal(saved.budget_usage.totalTokens, 1100);
+});

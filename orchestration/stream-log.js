@@ -13,9 +13,16 @@
 const fs = require('fs');
 const crypto = require('crypto');
 const { createLoopGuard } = require('./loop-guard');
+const { createBudgetGuard } = require('./budget-guard');
 
 const MAX_TEXT = 300;
 const MAX_ARG = 160;
+const HERMES_SESSION_LINE_RE = /^Session:\s*(local-[0-9a-f]{16,128})\s*$/;
+
+function extractSessionIdFromLine(line) {
+  const m = String(line || '').trim().match(HERMES_SESSION_LINE_RE);
+  return m ? m[1] : null;
+}
 
 const clip = (s, n) => {
   const one = String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -204,27 +211,56 @@ function textJoiner() {
   };
 }
 
-module.exports = { formatEvent, toolSummary, textJoiner, createStreamLoopTracker };
+module.exports = { formatEvent, toolSummary, textJoiner, createStreamLoopTracker, extractSessionIdFromLine };
 
 if (require.main === module) {
   const resultFile = process.argv[2];
   const agent = process.argv[3] === 'hermes' ? 'hermes' : 'claude';
   const abortOnLoop = process.env.LOOP_GUARD_ABORT === '1' || process.argv.includes('--abort-on-loop');
   const tracker = createStreamLoopTracker({ runId: process.env.AGENT_RUN_ID || resultFile || 'stream' });
+  const budgetGuard = createBudgetGuard({
+    maxTokens: Number(process.env.AGENT_MAX_TOKENS) || 0,
+    maxCostUsd: Number(process.env.AGENT_MAX_COST_USD) || 0,
+    softBudgetSeconds: Number(process.env.AGENT_SOFT_BUDGET_SECONDS || process.env.SOFT_BUDGET_SECONDS) || 0,
+    hardSoftBudget: process.env.AGENT_HARD_SOFT_BUDGET === '1',
+  });
   let buffer = '';
   let result = null;
   let partialSession = null;
   let loopTripped = null;
+  let budgetTripped = null;
   const joiner = agent === 'hermes' ? textJoiner() : null;
   const writeResult = (obj) => {
     if (!resultFile || !obj) return;
     try { fs.writeFileSync(resultFile, JSON.stringify(obj)); } catch (err) { console.error(`stream-log: cannot write ${resultFile}: ${err.message}`); }
+  };
+  const savePartialSession = (sessionId) => {
+    if (!resultFile || result || !sessionId) return;
+    partialSession = { session_id: sessionId, agent, partial: true };
+    writeResult(partialSession);
   };
   const emit = (event) => {
     const now = new Date();
     const out = formatEvent(event, now, agent);
     for (const l of out.lines) console.log(l);
     if (out.result) result = out.result;
+    const budget = budgetGuard.observeEvent(event, agent);
+    if (budget.softExceeded && budget.reason) {
+      console.log(`${stamp(now)} ⏱ Budget warning: ${budget.reason}`);
+    }
+    if (budget.hardExceeded && !budgetTripped) {
+      budgetTripped = budget;
+      console.log(`${stamp(now)} 🛑 Budget guard tripped: ${budget.reason}`);
+      writeResult({
+        ...(result || partialSession || {}),
+        agent,
+        is_error: true,
+        budget_tripped: true,
+        budget_reason: budget.reason,
+        budget_usage: budget.usage,
+      });
+      process.exit(43);
+    }
     const loop = tracker.observe(event, now);
     if (loop.tripped && !loopTripped) {
       loopTripped = loop;
@@ -241,14 +277,18 @@ if (require.main === module) {
     try {
       event = JSON.parse(line);
     } catch (_) {
+      // Real Hermes prints "Session: local-<hex>" as plain text at start,
+      // before its first tool call. Persist it immediately so interrupted
+      // runs can still be resumed via followup.js.
+      const hSession = extractSessionIdFromLine(line);
+      if (hSession && !partialSession) savePartialSession(hSession);
       console.log(line); // not stream-json: a login error, a crash - keep it visible
       return;
     }
-    // Save the session id as soon as claude reports it, so a run stopped from
-    // the Agents page (no result event) can still be followed up.
-    if (resultFile && !result && event.type === 'system' && event.subtype === 'init' && event.session_id) {
-      partialSession = { session_id: event.session_id, partial: true };
-      writeResult(partialSession);
+    // Save the session id as soon as claude (or hermes) reports it, so a run
+    // stopped from the Agents page (no result event) can still be followed up.
+    if (event && event.type === 'system' && event.subtype === 'init' && event.session_id) {
+      savePartialSession(event.session_id);
     }
     for (const e of joiner ? joiner.push(event) : [event]) emit(e);
   };

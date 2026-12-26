@@ -14,7 +14,8 @@ import { readFileSync, appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-const [file, ledger, runId] = process.argv.slice(2)
+const [file, ledger, runId, traceIdArg] = process.argv.slice(2)
+const traceId = traceIdArg || process.env.AGENT_TRACE_ID || ''
 
 let raw = ''
 try { raw = readFileSync(file, 'utf8') } catch { /* claude printed nothing */ }
@@ -36,6 +37,7 @@ const entry = {
   ms: reply ? n(reply.duration_ms) : null,
   cost_usd: reply ? n(reply.total_cost_usd) : 0,
   run_id: runId,
+  ...(traceId ? { trace_id: traceId } : {}),
 }
 
 try {
