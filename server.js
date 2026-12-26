@@ -128,7 +128,7 @@ const teamStore = require('./team-store').createTeamStore(process.env, {
 });
 if (teamStore) teamStore.start();
 const { parseTasksMd, resolveTasksFile, addLocalTask, moveLocalTask } = require('./tasks-md');
-const { attachRunsToColumns, unlinkedRunsSummary } = require('./task-links');
+const { attachRunsToColumns, unlinkedRunsSummary, orphanStatsOf, projectLiveWorkflows } = require('./task-links');
 const { validateDispatchSafety } = require('./safety-filter');
 const { checkDispatchCap, parseCap } = require('./dispatch-cap');
 const { buildContextView } = require('./context-view');
@@ -666,8 +666,14 @@ function handleTasks(req, res) {
     } catch (_) {
       runs = [];
     }
-    const enriched = attachRunsToColumns(columns, runs);
-    return { columns: enriched, unlinkedRuns: unlinkedRunsSummary(runs, enriched, 12) };
+    const attached = attachRunsToColumns(columns, runs);
+    const pendingApprovals = approvals && typeof approvals.pending === 'function' ? approvals.pending() : [];
+    const projected = projectLiveWorkflows(attached, { runs, approvals: pendingApprovals });
+    return {
+      columns: projected,
+      unlinkedRuns: unlinkedRunsSummary(runs, attached, 12),
+      orphanStats: orphanStatsOf(runs, attached),
+    };
   };
   const readLocal = (note) => {
     fs.readFile(tasksFile, 'utf8', (err, data) => {

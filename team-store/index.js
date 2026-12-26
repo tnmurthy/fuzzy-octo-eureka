@@ -12,7 +12,7 @@ const { syncRuns } = require('./run-sync');
 const { readCalls } = require('./ai-ledger');
 const { syncCalls } = require('./ai-sync');
 const { syncMemory, fromMemoryRow } = require('./memory-sync');
-const { toColumns } = require('./tasks');
+const { toColumns, toDbStatus } = require('./tasks');
 
 const SYNC_INTERVAL_MS = 30 * 1000;
 const RUNS_SYNC_LIMIT = 1000;
@@ -146,7 +146,8 @@ function createTeamStore(env, {
     },
     // task: already validated by tasks.validateNewTask.
     async createTask(task) {
-      const [row] = await rest.insert('arunachala_tasks', [{ ...task, team_id: teamId }]);
+      const dbTask = { ...task, status: toDbStatus(task.status), team_id: teamId };
+      const [row] = await rest.insert('arunachala_tasks', [dbTask]);
       return row;
     },
     // The team's AI calls in the last `days` days, for the Costs tab.
@@ -165,7 +166,8 @@ function createTeamStore(env, {
     // runId: the agent run now working this task, or undefined to leave it
     // untouched (a plain status move does not clear an existing run_id).
     async moveTask(id, status, runId) {
-      const patch = runId !== undefined ? { status, run_id: runId } : { status };
+      const dbStatus = toDbStatus(status);
+      const patch = runId !== undefined ? { status: dbStatus, run_id: runId } : { status: dbStatus };
       const rows = await rest.update('arunachala_tasks', { id: `eq.${id}`, team_id: `eq.${teamId}` }, patch);
       return rows[0] || null;
     },

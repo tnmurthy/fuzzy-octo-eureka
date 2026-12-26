@@ -445,7 +445,7 @@
         .then(res => res.json())
         .then(data => {
           if (data && data.columns) {
-            renderKanban(data.columns, data.unlinkedRuns || []);
+            renderKanban(data.columns, data.unlinkedRuns || [], data.orphanStats || null, data.source || '');
           }
         })
         .catch(err => {
@@ -453,7 +453,7 @@
         });
     }
 
-    function renderKanban(columns, unlinkedRuns = []) {
+    function renderKanban(columns, _unlinkedRuns = [], orphanStats = null, source = '') {
       if (!columns) return;
 
       const colsMap = [
@@ -482,10 +482,15 @@
 
         items.forEach(item => {
           const card = document.createElement('div');
+          const isSynthetic = item.synthetic === true;
           card.className = 'kanban-card';
-          card.setAttribute('draggable', 'true');
+          if (isSynthetic) {
+            card.style.borderStyle = 'dashed';
+          } else {
+            card.setAttribute('draggable', 'true');
+            card.ondragstart = (e) => handleCardDragStart(e, item.id);
+          }
           card.setAttribute('data-task-id', item.id || '');
-          card.ondragstart = (e) => handleCardDragStart(e, item.id);
 
           // Decision badge
           const rawDecision = item.decision || (col.key === 'human_review' ? 'sovereign' : (col.key === 'planning' ? 'copilot' : 'autonomous'));
@@ -499,23 +504,50 @@
             decisionBadge = '<span class="decision-badge autonomous">🟢 Autonomous</span>';
           }
 
+          const sourceBadge = isSynthetic
+            ? `<span style="font-size:0.62rem; font-weight:700; padding:1px 6px; border-radius:999px; border:1px solid rgba(56,189,248,0.4); color:#38bdf8; text-transform:uppercase;">${escapeHtml(item.source === 'eval-gate' ? 'Eval Gate' : item.source === 'approval' ? 'Approval' : item.source === 'issue' ? 'Queued Issue' : 'Live Run')}</span>`
+            : '';
+
           // In-card quick actions
           let actionButtons = '';
-          const safeTaskText = (item.task || '').replace(/"/g, '&quot;').replace(/'/g, "\\'");
-          const safeRepo = (item.project || 'fuzzy-octo-eureka').replace(/'/g, "\\'");
-          const safeId = (item.id || '').replace(/'/g, "\\'");
+          const safeTaskText = String(item.task || '').replace(/\\/g, '\\\\').replace(/"/g, '&quot;').replace(/'/g, "\\'");
+          const safeRepo = String(item.project || 'fuzzy-octo-eureka').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const safeId = String(item.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-          if (col.key === 'intake' || col.key === 'planning') {
+          if (isSynthetic && (item.source === 'approval' || item.source === 'eval-gate')) {
+            actionButtons = `
+              <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+                <a class="card-action-btn approve" style="text-decoration:none;" href="/agents">Review Allow/Deny →</a>
+                ${item.runId ? `<a class="card-action-btn" style="text-decoration:none; border:1px solid #38bdf8; color:#38bdf8;" href="/agents#t=${encodeURIComponent(item.runId)}">Inspect Run</a>` : ''}
+              </div>
+            `;
+          } else if (isSynthetic && item.source === 'live-run') {
+            const evalChip = item.eval_score !== null && item.eval_score !== undefined
+              ? `<span style="font-size:0.68rem; color:${item.gate_verdict === 'PASSED' ? 'var(--status-green)' : '#fbbf24'};">eval ${escapeHtml(String(item.eval_score))}/100</span>`
+              : item.budget_exceeded
+                ? '<span style="font-size:0.68rem; color:#f87171;">budget cap</span>'
+                : `<span style="font-size:0.68rem; color:var(--color-text-muted);">${escapeHtml(item.status || 'run')}</span>`;
+            actionButtons = `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap;">
+                ${evalChip}
+                <div style="display:flex; gap:6px;">
+                  ${col.key === 'verification' ? '<a class="card-action-btn" style="text-decoration:none; border:1px solid #a855f7; color:#c084fc;" href="/evals">Evals Lab</a>' : ''}
+                  <a class="card-action-btn" style="text-decoration:none; border:1px solid #38bdf8; color:#38bdf8;" href="/agents#t=${encodeURIComponent(item.runId || item.id)}">Open →</a>
+                </div>
+              </div>
+            `;
+          } else if (col.key === 'intake' || col.key === 'planning') {
             actionButtons = `
               <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
                 <button class="card-action-btn dispatch-hermes" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'hermes', '${safeRepo}', '${safeTaskText}')">⚡ Run Hermes</button>
-                <button class="card-action-btn dispatch-mantis" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'mantis', '${safeRepo}', '${safeTaskText}')">🛡️ Mantis Sec</button>
+                <button class="card-action-btn" style="border:1px solid #38bdf8; color:#38bdf8;" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'auto', '${safeRepo}', '${safeTaskText}')">🤖 Auto</button>
+                <a class="card-action-btn" style="text-decoration:none; border:1px solid var(--border-color); color:var(--color-text-muted);" href="/spec">📐 Spec</a>
               </div>
             `;
           } else if (col.key === 'in_execution') {
             const rs = item.runSummary;
             const liveLabel = rs
-              ? (rs.running > 0 ? `<span class="status-dot green"></span> ${rs.running} running` : rs.failed > 0 ? `<span class="status-dot red"></span> ${rs.failed} failed` : `<span class="status-dot blue"></span> ${rs.latestStatus || 'idle'}`)
+              ? (rs.running > 0 ? `<span class="status-dot green"></span> ${rs.running} running` : rs.failed > 0 ? `<span class="status-dot red"></span> ${rs.failed} failed` : `<span class="status-dot blue"></span> ${escapeHtml(rs.latestStatus || 'idle')}`)
               : '<span class="status-dot amber"></span> No linked run';
             actionButtons = `
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
@@ -526,7 +558,7 @@
           } else if (col.key === 'verification') {
             actionButtons = `
               <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
-                <button class="card-action-btn" style="border:1px solid #a855f7; color:#c084fc;" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'hermes', '${safeRepo}', 'Run automated test evals and verify code integrity')">🧪 Run Evals</button>
+                <a class="card-action-btn" style="text-decoration:none; border:1px solid #a855f7; color:#c084fc;" href="/evals">🧪 Open Evals Lab</a>
                 <button class="card-action-btn advance-review" onclick="event.stopPropagation(); moveKanbanTask('${safeId}', 'human_review')">Pass to Review →</button>
               </div>
             `;
@@ -541,15 +573,15 @@
             actionButtons = `
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.7rem; color:#10b981;">
                 <span>✓ Verified</span>
-                <span>${item.completed || 'Delivered'}</span>
+                <span>${escapeHtml(item.completed || 'Delivered')}</span>
               </div>
             `;
           }
 
           const docMatch = (item.task || '').match(/\((docs\/[^)]+)\)/);
-          const docLink = docMatch ? `<div style="margin-top:6px;"><a href="/${docMatch[1]}" target="_blank" style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:#38bdf8; text-decoration:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:4px; font-weight:600;">📄 Open Playbook →</a></div>` : '';
+          const docLink = docMatch ? `<div style="margin-top:6px;"><a href="/${encodeURI(docMatch[1])}" target="_blank" style="display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; color:#38bdf8; text-decoration:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:2px 8px; border-radius:4px; font-weight:600;">📄 Open Playbook →</a></div>` : '';
 
-          // Live linked-run summary derived from runs.jsonl (Hybrid Option A)
+          // Live linked-run summary derived from runs.jsonl
           let runSummaryHtml = '';
           if (item.runSummary) {
             const rs = item.runSummary;
@@ -575,18 +607,19 @@
             `;
           }
 
+          const shortId = String(item.id || 'TASK').slice(0, 12);
           card.innerHTML = `
             <div class="kanban-card-header">
-              <span class="kanban-card-id" style="font-weight:700;">#${item.id || 'TASK'}</span>
-              <span class="kanban-card-project">${item.project || 'General'}</span>
+              <span class="kanban-card-id" style="font-weight:700;">#${escapeHtml(shortId)}</span>
+              <div style="display:flex; gap:6px; align-items:center;">${sourceBadge}<span class="kanban-card-project">${escapeHtml(item.project || 'General')}</span></div>
             </div>
             <div class="kanban-card-body">${escapeHtml(item.task || '')}${docLink}</div>
             <div class="kanban-card-meta">
               ${decisionBadge}
-              <span class="kanban-owner">👤 ${item.owner || 'Operator'}</span>
+              <span class="kanban-owner">👤 ${escapeHtml(item.owner || 'Operator')}</span>
             </div>
             ${runSummaryHtml}
-            ${item.issue ? `<div class="kanban-card-footer"><a href="${item.issue.replace(/#\d+\s+/, '')}" target="_blank" style="color:var(--status-blue); text-decoration:none; font-size:0.75rem;">🔗 GitHub Issue</a></div>` : ''}
+            ${item.issue ? `<div class="kanban-card-footer"><a href="${escapeHtml(item.issue.replace(/#\d+\s+/, ''))}" target="_blank" style="color:var(--status-blue); text-decoration:none; font-size:0.75rem;">🔗 GitHub Issue</a></div>` : ''}
             ${actionButtons}
           `;
           listEl.appendChild(card);
@@ -604,29 +637,20 @@
       if (legacyBacklogEl) legacyBacklogEl.innerHTML = '';
       if (legacyInprogressEl) legacyInprogressEl.innerHTML = '';
 
-      // Render unlinked live runs strip (Ask Helper / CLI / poller runs not tied to a card)
+      // Live alignment summary footer (replaces stale unlinked-runs dump)
       const kanbanTab = document.getElementById('kanban');
       if (kanbanTab) {
         let strip = document.getElementById('id-kanban-unlinked');
-        if (!unlinkedRuns || !unlinkedRuns.length) {
+        if (!orphanStats) {
           if (strip) strip.remove();
         } else {
           if (!strip) {
             strip = document.createElement('div');
             strip.id = 'id-kanban-unlinked';
-            strip.style.cssText = 'margin-top:16px; padding:12px 14px; border-radius:10px; border:1px solid var(--border-color); background:rgba(255,255,255,0.02);';
+            strip.style.cssText = 'margin-top:16px; padding:10px 14px; border-radius:10px; border:1px solid var(--border-color); background:rgba(255,255,255,0.02); font-size:0.78rem; color:var(--color-text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;';
             kanbanTab.appendChild(strip);
           }
-          const chips = unlinkedRuns.map((r) => {
-            const color = r.status === 'running' ? 'var(--status-blue)' : r.status === 'done' ? 'var(--status-green)' : 'var(--status-red)';
-            const evalTxt = r.eval_score !== undefined ? ` · eval ${escapeHtml(String(r.eval_score))}` : '';
-            return `<a href="/agents#t=${encodeURIComponent(r.id)}" style="display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px; border:1px solid var(--border-color); background:var(--bg-secondary); color:var(--color-text-main); text-decoration:none; font-size:0.74rem;">
-              <span style="color:${color}; font-weight:700;">● ${escapeHtml(r.status || 'run')}</span>
-              <span>${escapeHtml(r.agent || 'agent')}</span>
-              <span style="color:var(--color-text-muted);">${escapeHtml((r.task || r.id).slice(0, 42))}${evalTxt}</span>
-            </a>`;
-          }).join('');
-          strip.innerHTML = `<div style="font-size:0.78rem; font-weight:600; color:var(--color-text-muted); margin-bottom:8px;">🔗 Unlinked Live Runs (${unlinkedRuns.length}) — from Ask Helper, CLI, or Issue Poller</div><div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>`;
+          strip.innerHTML = `<span>Board source: <strong>${escapeHtml(source || 'local')}</strong> · Live workflows projected into columns (dashed cards are read-only).</span><span>Runs: <strong>${orphanStats.totalRuns}</strong> total · <strong>${orphanStats.linkedRuns}</strong> linked to cards · <strong>${orphanStats.unlinkedRuns}</strong> ad-hoc/Ask/CLI${orphanStats.staleRunning ? ` · ${orphanStats.staleRunning} stale` : ''} · <a href="/agents/ops" style="color:var(--status-blue); text-decoration:none;">Ops Console →</a></span>`;
         }
       }
     }

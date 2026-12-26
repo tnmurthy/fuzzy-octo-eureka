@@ -112,10 +112,143 @@ function unlinkedRunsSummary(runs = [], columns = {}, limit = 12) {
   return out;
 }
 
+/**
+ * Compute alignment stats between Kanban cards and runs.jsonl.
+ */
+function orphanStatsOf(runs = [], columns = {}) {
+  const knownIds = new Set();
+  for (const colKey of PIPELINE_COLS) {
+    for (const item of columns[colKey] || []) {
+      if (item && item.id != null && String(item.id).trim()) knownIds.add(String(item.id).trim());
+    }
+  }
+  const byId = new Map();
+  for (const r of runs || []) {
+    if (!r || !r.id) continue;
+    byId.set(r.id, { ...(byId.get(r.id) || {}), ...r });
+  }
+  let linkedRuns = 0;
+  let staleRunning = 0;
+  for (const r of byId.values()) {
+    const tid = runTaskId(r);
+    if (tid && knownIds.has(tid)) linkedRuns += 1;
+    if (r.status === 'stale') staleRunning += 1;
+  }
+  const totalRuns = byId.size;
+  return { totalRuns, linkedRuns, unlinkedRuns: totalRuns - linkedRuns, staleRunning };
+}
+
+/**
+ * Project live unlinked workflow items (approvals, queued issues, running runs,
+ * eval/run failures, review-ready runs, and recent completed runs) into the 6
+ * Kanban columns as read-only synthetic cards so the board reflects real state.
+ */
+function projectLiveWorkflows(
+  columns = {},
+  { runs = [], approvals = [], queuedIssues = [], limitPerCol = 6 } = {}
+) {
+  const knownIds = new Set();
+  const out = {};
+  for (const colKey of PIPELINE_COLS) {
+    out[colKey] = Array.isArray(columns[colKey]) ? [...columns[colKey]] : [];
+    for (const item of out[colKey]) {
+      if (item && item.id != null && String(item.id).trim()) knownIds.add(String(item.id).trim());
+    }
+  }
+  if (Array.isArray(columns.backlog)) out.backlog = [...columns.backlog];
+  if (Array.isArray(columns.in_progress)) out.in_progress = [...columns.in_progress];
+
+  // 1. Queued GitHub agent:ready issues -> intake
+  for (const issue of (queuedIssues || []).slice(0, limitPerCol)) {
+    out.intake.push({
+      id: `issue-${issue.number || issue.id || 'q'}`,
+      task: issue.title || `Issue #${issue.number}`,
+      project: issue.repo || 'github',
+      owner: issue.agent || 'IssuePoller',
+      decision: 'autonomous',
+      source: 'issue',
+      synthetic: true,
+    });
+  }
+
+  // 5. Pending approval cards (incl. eval_gate holds) -> human_review
+  for (const ap of (approvals || []).slice(0, limitPerCol)) {
+    out.human_review.unshift({
+      id: `approval-${String(ap.id || '').slice(0, 8)}`,
+      approvalId: ap.id,
+      runId: ap.runId || null,
+      task: ap.summary || `${ap.tool || 'action'} approval needed`,
+      project: ap.repo || 'system',
+      owner: ap.kind === 'eval_gate' ? 'Eval Gate' : 'Approval Gate',
+      decision: 'sovereign',
+      source: ap.kind === 'eval_gate' ? 'eval-gate' : 'approval',
+      synthetic: true,
+    });
+  }
+
+  // Deduplicate and sort unlinked runs newest first.
+  const seen = new Set();
+  const sorted = [];
+  for (const r of [...(runs || [])].sort((a, b) => String(b.started_at || '').localeCompare(String(a.started_at || '')))) {
+    if (!r || !r.id || seen.has(r.id)) continue;
+    seen.add(r.id);
+    const tid = runTaskId(r);
+    if (tid && knownIds.has(tid)) continue;
+    sorted.push(r);
+  }
+
+  const pushLimited = (colKey, card) => {
+    const liveCount = out[colKey].filter((x) => x.synthetic).length;
+    if (liveCount >= limitPerCol) return;
+    out[colKey].push(card);
+  };
+
+  for (const r of sorted) {
+    const card = {
+      id: r.id,
+      runId: r.id,
+      task: String(r.task || r.id).slice(0, 140),
+      project: r.repo ? String(r.repo).split(/[\\/]/).pop() : 'workspace',
+      owner: r.specialist || r.agent || 'agent',
+      decision: r.kind === 'plan' ? 'copilot' : 'autonomous',
+      status: r.status,
+      agent: r.agent,
+      eval_score: Number.isFinite(Number(r.eval_score)) ? Number(r.eval_score) : null,
+      gate_verdict: r.gate_verdict || null,
+      budget_exceeded: r.budget_exceeded === true,
+      commits_ahead: Number(r.commits_ahead || 0),
+      completed: r.finished_at ? String(r.finished_at).slice(0, 10) : '',
+      source: 'live-run',
+      synthetic: true,
+    };
+
+    if (r.status === 'running') {
+      pushLimited('in_execution', card);
+    } else if (
+      ['failed', 'timed_out', 'budget_exceeded', 'stale'].includes(r.status) ||
+      r.gate_verdict === 'REJECTED' ||
+      r.budget_exceeded === true
+    ) {
+      pushLimited('verification', card);
+    } else if (r.status === 'done' && Number(r.commits_ahead || 0) > 0) {
+      card.decision = 'sovereign';
+      pushLimited('human_review', card);
+    } else if (r.status === 'done' && r.kind === 'plan') {
+      pushLimited('planning', card);
+    } else if (r.status === 'done') {
+      pushLimited('done', card);
+    }
+  }
+
+  return out;
+}
+
 module.exports = {
   runTaskId,
   summarizeRuns,
   attachRunsToColumns,
   unlinkedRunsSummary,
+  orphanStatsOf,
+  projectLiveWorkflows,
   PIPELINE_COLS,
 };

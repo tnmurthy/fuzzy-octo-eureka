@@ -4,8 +4,10 @@ Active engineering tasks and autonomous pipeline items for Team Arunachala and D
 
 ## 1. Intake & Triage
 
-| ID  | Task | Project | Owner | Decision |
-| --- | ---- | ------- | ----- | -------- |
+| ID        | Task                                                                                                      | Project           | Owner     | Decision |
+| --------- | --------------------------------------------------------------------------------------------------------- | ----------------- | --------- | -------- |
+| TASK-1695 | Multi-agent execution response for 30-user cloud security enrollment (https://drisyon.com/cloud-security) | fuzzy-octo-eureka | Tech Lead | copilot  |
+| TASK-6055 | Marketing user acquisition & enrollment plan for Cloud Security cohort                                    | fuzzy-octo-eureka | Marketing | copilot  |
 
 ## 2. Scope & FinOps Gate
 
@@ -14,11 +16,8 @@ Active engineering tasks and autonomous pipeline items for Team Arunachala and D
 
 ## 3. Autonomous Execution
 
-| ID        | Task                                                                                                      | Project           | Owner     | Decision   |
-| --------- | --------------------------------------------------------------------------------------------------------- | ----------------- | --------- | ---------- |
-| TASK-104  | Interactive operator dispatch terminal in dashboard                                                       | frontend          | Tech Lead | autonomous |
-| TASK-1695 | Multi-agent execution response for 30-user cloud security enrollment (https://drisyon.com/cloud-security) | fuzzy-octo-eureka | Tech Lead | autonomous |
-| TASK-6055 | Marketing user acquisition & enrollment plan for Cloud Security cohort                                    | fuzzy-octo-eureka | Marketing | copilot    |
+| ID  | Task | Project | Owner | Decision |
+| --- | ---- | ------- | ----- | -------- |
 
 ## 4. Evals & AppSec Verification
 
@@ -34,6 +33,7 @@ Active engineering tasks and autonomous pipeline items for Team Arunachala and D
 
 | Task                                                                                                         | Completed  |
 | ------------------------------------------------------------------------------------------------------------ | ---------- |
+| TASK-104: Interactive operator dispatch terminal (superseded by /agents & /spec)                             | 2026-12-26 |
 | TASK-106: Client milestone SOW generator & FinOps margin estimator (invoicing.js)                            | 2026-11-22 |
 | TASK-105: Persistent vector index clustering for multi-tenant memory (vector-cluster-engine.js)              | 2026-11-22 |
 | Modular-NeuroClips production backlog synthesized & merged to main (docs/BACKLOG.md)                         | 2026-11-22 |

@@ -8,6 +8,19 @@ const STATUSES = new Set([
 ]);
 const MAX_TITLE = 300;
 
+const DB_STATUS_MAP = {
+  intake: 'backlog',
+  planning: 'backlog',
+  in_execution: 'in_progress',
+  verification: 'in_progress',
+  human_review: 'in_progress',
+  backlog: 'backlog',
+  in_progress: 'in_progress',
+  done: 'done',
+};
+
+const toDbStatus = (s) => DB_STATUS_MAP[s] || 'backlog';
+
 const validateStatus = (s) => STATUSES.has(s);
 
 function validateNewTask(input) {
@@ -63,4 +76,4 @@ function toColumns(rows, ownerNames = {}) {
   return columns;
 }
 
-module.exports = { toColumns, validateNewTask, validateStatus, STATUSES };
+module.exports = { toColumns, validateNewTask, validateStatus, toDbStatus, STATUSES };
