@@ -195,7 +195,7 @@ Every task submitted from the dashboard or the CLI travels the same path. It is 
 | 3 | Tools & skills | STRONG | skills + `specialists/catalog.json` (268), `tool_search`, MCP |
 | 4 | Sandbox / env | GOOD | hermes boxed in Docker (#46), git worktrees, `static-policy.js`, `secret-scan.js`; host execution trust policy documented in `CLAUDE.md` |
 | 5 | Memory / checkpoint | STRONG | second-brain, `session_search`, `followup.js`, `precompact-preserver.js` (`<runId>.checkpoint.json` auto-saved & re-injected), `stream-log.js` live Hermes `Session: local-*` capture |
-| 6 | Eval / feedback | STRONG | `orchestration/eval-gate.js` (`gateDecision` tier-aware gating, `approvals.js` review cards), `evals/eval-runner.js` + CI grader gate, `trajectory-eval.js` |
+| 6 | Eval / feedback | STRONG | `orchestration/eval-gate.js` (`gateDecision` tier-aware gating, `approvals.js` review cards), `evals/eval-runner.js` + `lib/langchain/eval-judge.js` (auto-enabled in `NightlyEval`), CI grader gate, `trajectory-eval.js` |
 | 7 | Safety / security | STRONG | prompt-injection fix + `evals/injection`, FR-CHAT-07 guardrail, `rebac-engine.js`, `access-auth.js` (fails closed), audit logs |
 | 8 | Observability / cost | STRONG | `telemetry-daemon.js`, `ai-calls.jsonl` (`trace_id` parity via `claude-usage.mjs` + `hermes-usage.mjs`), `efficiencyByTrace()` score-per-$ in `/api/costs`, `budget-guard.js` |
 

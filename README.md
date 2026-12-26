@@ -279,7 +279,7 @@ CommonJS/ESM packages (`@langchain/core`, `@langchain/ollama`, `@langchain/langg
 | `lib/langchain/log-analyzer.js` | `analyzeRunLog` (root cause, likely file, retryability) | Redaction, tail cap, regex fallback, `POST /api/dev/analyze-log` |
 | `lib/langchain/antidote-chain.js` | `synthesizeAntidote` (incident → reusable repo rule) | Redaction, fallback rule, `POST /api/dev/antidote` |
 | `lib/langchain/ops-digest.js` | `generateOpsDigest` (headline, highlights, stalled, costs) | Snapshot redaction, deterministic fallback, `POST /api/dev/digest` |
-| `lib/langchain/eval-judge.js` | `judgeOutput` (LLM-as-a-Judge rubric scorer, 1–5) | Untrusted-data framing, heuristic fallback |
+| `lib/langchain/eval-judge.js` | `judgeOutput` (LLM-as-a-Judge rubric scorer, 1–5) | Wired into `evals/eval-runner.js` (`--judge`) and auto-enabled in `NightlyEval`; heuristic fallback |
 | `lib/langchain/model-router.js` | `invokeWithModelFallback` (`fast`/`code`/`tools`/`review` chains) | Filters to installed Ollama models, records attempts |
 | `lib/langchain/ops-agent.js` | `askOpsAgent` (read-only `tool()` + `bindTools()` Q&A) | Step cap, redaction, keyword fallback, `POST /api/dev/ask` |
 | `lib/langgraph/dev-loop-graph.js` | `createDevLoopGraph` (`generate_spec → safety_gate → hitl_review → dispatch → diff_audit`) | Persistent `NodeSqliteSaver` interrupt/resume, retry cap |

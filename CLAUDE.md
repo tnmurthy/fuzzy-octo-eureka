@@ -14,9 +14,9 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
 |---|---|---|---|
 | `ArunachalaDashboard` | `server.js` (PM2, `treekill: false`) | `8787` | Team portal (`https://team.mytestbed.tech`) |
 | `DrisyonDashboard` | `server.js` (`.env.drisyon`, `treekill: false`) | `8788` | Drisyon portal (`https://drisyon.mytestbed.tech`) |
-| `ArunachalaTelemetry` | `telemetry-daemon.js` (PM2) | — | Live CPU/GPU/TCP & port probe |
+| `ArunachalaTelemetry` | `telemetry-daemon.js` (PM2) | — | Live CPU/GPU/TCP & port probe (verifies PID cmdline on lockfile reclaim) |
 | `IssuePoller` | `orchestration/issue-poller.js` (PM2) | — | GitHub `agent:ready` issue queue → PR |
-| `NightlyEval` | `scripts/eval-nightly.js` (PM2 cron 02:30) | — | Nightly golden evals |
+| `NightlyEval` | `scripts/eval-nightly.js` (PM2 cron 02:30) | — | Nightly golden evals (`--judge` on by default; `EVAL_NIGHTLY_JUDGE=off` disables) |
 | `CanvasGate` | `canvas-gate.js` (PM2) | `3001` | Access JWT gate for `canvas.mytestbed.tech` → `:3000` |
 | `CloudflareTunnel` | `cloudflared` (PM2) | — | Tunnel `d23b354e-...` ingress |
 | `openhands-canvas` | Docker (`infra/docker/openhands.compose.yml`) | `3000` | OpenHands sandbox (`127.0.0.1` only; mounts Docker socket) |
@@ -39,15 +39,22 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
   - When `USE_LANGGRAPH=true`, `lib/langgraph/issue-triage-graph.js` runs first
     and short-circuits unsafe issues to `agent:needs-confirm` before any LLM
     node runs.
-  - **Online eval gate:** `POLLER_MIN_EVAL_SCORE` (default `60`, `0` disables).
-    Runs reporting `eval_score < minEvalScore` are held at `agent:failed`
-    instead of pushing or opening a PR; worktree is kept for inspection.
+  - **Online eval gate:** `POLLER_MIN_EVAL_SCORE` (default `60`, `0` disables)
+    with tier-aware `gateDecision()` (`review`/read-only = shadow only;
+    `edit`/`auto` follow `POLLER_EVAL_GATE_MODE=block|approval|flag|off`).
+    `approval` files a deduped `eval_gate` review card via `approvals.js`
+    (`POST /api/agents/approvals/gate-review`) under `agent:needs-confirm`.
     Review→fix retries carry `evalInfo` in `buildFixTask()`.
   - Every push is gated by `secret-scan.js` (`scanRange`).
 - **Dispatch** (`orchestration/agent-dispatch.sh`):
   - Creates isolated git worktree `<repo>--<branch>`, logs START/END to
-    `runs.jsonl` (including `trace_id`), enforces `loop-guard.js`, traps
-    `SIGTERM`, and runs `eval-gate.js` on finish.
+    `runs.jsonl` (including `trace_id`), enforces `loop-guard.js` (exit `42`)
+    and `budget-guard.js` (exit `43`, opt-in `AGENT_MAX_TOKENS` /
+    `AGENT_MAX_COST_USD` / `AGENT_HARD_SOFT_BUDGET`), traps `SIGTERM`, saves
+    `<runId>.checkpoint.json` on interruption (auto-reinjected by
+    `agents-api.js`), and runs `eval-gate.js` on finish.
+  - `stream-log.js` captures plain-text Hermes `Session: local-<hex>` headers
+    immediately so interrupted Hermes runs resume cleanly via `followup.js`.
   - `LOCAL_MODEL_LOCK` serializes `run_hermes` calls against Ollama.
   - `SOFT_BUDGET_SECONDS` (default 80% of `LOCAL_TIMEOUT`) logs a soft-budget
     warning before hard timeout.
@@ -65,9 +72,12 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
       Pins `gemma4:12b` (primary), `gemma3:4b` (fast), and
       `nomic-embed-text` (`keepAlive: '30m'`); cold fallbacks use `'0'`.
   - `POST /api/dev/loop` exposes `lib/langgraph/dev-loop-graph.js` behind
-    `USE_LANGGRAPH=true` with `NodeSqliteSaver` checkpointing and `eval-gate.js`.
-- **Unified `trace_id`:** Propagated from `issue-poller.js` → `dispatch` →
-  `AGENT_TRACE_ID` → `runs.jsonl`, `<runId>.eval.json`, and `ai-calls.jsonl`.
+    `USE_LANGGRAPH=true` with `NodeSqliteSaver` checkpointing in the unified
+    `logs/langgraph-state.db` and `eval-gate.js`.
+- **Unified `trace_id` & score-per-$:** Propagated from `issue-poller.js` →
+  `dispatch` → `AGENT_TRACE_ID` → `runs.jsonl`, `<runId>.eval.json`,
+  `claude-usage.mjs`, `hermes-usage.mjs` (free `ollama` entries), and
+  `ai-calls.jsonl`; joined by `efficiencyByTrace()` in `GET /api/costs`.
 
 ## Security, Auth & Host Execution Trust Policy
 
@@ -95,8 +105,12 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
 ## Key Surfaces & Data Stores
 
 - **Dashboards:** `/agents` (`ask.html`), `/agents/ops` (`agents.html`),
-  `/wiki` (`wiki.html` — interactive SVG Architecture Atlas), `/spec`,
-  `/context`, `/costing`, `/invoicing`, `/evals`.
+  `/wiki` (`wiki.html` — interactive SVG Architecture Atlas; `/architecture`
+  redirects `302` to `/wiki#sec-atlas`), `/spec`, `/context`, `/costing`,
+  `/invoicing`, `/evals`.
+- **Shared state helper:** `lib/json-store.js` (`readJson`, `writeJsonAtomic`)
+  used across `approvals.js`, `agent-queue.js`, `cohort-candidates.js`, and
+  `run-recap.js`.
 - **Memory & sync:** `drisyon-memory.json` (4-tier local) + optional
   `team-store/` Supabase sync (`arunachala_*` tables, owner rows default
   `private`, never use `service_role` key).

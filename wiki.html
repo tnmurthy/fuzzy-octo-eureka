@@ -1471,14 +1471,14 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
       };
 
       const HARNESS_PILLARS = [
-        { id: 'hp1', num: '1', name: 'Execution Loop', status: 'STRONG', pct: 92, color: '#34d399', files: 'agent-dispatch.sh, run-control.js, loop-guard.js', note: 'Time-boxed worktrees, oscillation breaker, claude-limit fallback.' },
-        { id: 'hp2', num: '2', name: 'Context Management', status: 'GOOD', pct: 80, color: '#38bdf8', files: 'repo-grounding.js, precompact-preserver.js, portal-scope.js', note: 'BFS repo grounding, compaction checkpoints, strict portal isolation.' },
+        { id: 'hp1', num: '1', name: 'Execution Loop', status: 'STRONG', pct: 95, color: '#34d399', files: 'agent-dispatch.sh, budget-guard.js, loop-guard.js', note: 'Time-boxed worktrees, oscillation (42) & budget (43) breakers, claude-limit fallback.' },
+        { id: 'hp2', num: '2', name: 'Context Management', status: 'GOOD', pct: 84, color: '#38bdf8', files: 'repo-grounding.js, precompact-preserver.js, portal-scope.js', note: 'BFS repo grounding, compaction checkpoints, strict portal isolation.' },
         { id: 'hp3', num: '3', name: 'Tools & Skills', status: 'STRONG', pct: 90, color: '#34d399', files: 'specialists/catalog.json (268), approval-mcp.js', note: 'SHA-256 pinned personas, auto-suggestion, MCP approvals.' },
-        { id: 'hp4', num: '4', name: 'Sandbox / Env', status: 'MIXED', pct: 68, color: '#fbbf24', files: 'hermes-agent-config.yaml, secret-scan.js, static-policy.js', note: 'Hermes boxed in Docker; Claude/Codex still run on host.' },
-        { id: 'hp5', num: '5', name: 'Memory / Checkpoint', status: 'GOOD', pct: 82, color: '#38bdf8', files: 'memory-engine.js, sqlite-checkpointer.js, followup.js', note: 'LangGraph HITL persisted in SQLite; Hermes session id emits at end.' },
-        { id: 'hp6', num: '6', name: 'Eval / Feedback Gate', status: 'STRONG', pct: 90, color: '#34d399', files: 'eval-gate.js, issue-poller.js, dev-loop-graph.js', note: 'Closed loop (05ecf03): scores < 60 hold PRs and feed retry flags.' },
+        { id: 'hp4', num: '4', name: 'Sandbox / Env', status: 'GOOD', pct: 82, color: '#38bdf8', files: 'hermes-agent-config.yaml, secret-scan.js, static-policy.js', note: 'Hermes boxed in Docker; Claude/Codex host trust policy documented in CLAUDE.md.' },
+        { id: 'hp5', num: '5', name: 'Memory / Checkpoint', status: 'STRONG', pct: 92, color: '#34d399', files: 'stream-log.js, followup.js, sqlite-checkpointer.js', note: 'Live Hermes Session: local-* capture, .checkpoint.json auto-save/re-inject, unified langgraph-state.db.' },
+        { id: 'hp6', num: '6', name: 'Eval / Feedback Gate', status: 'STRONG', pct: 94, color: '#34d399', files: 'eval-gate.js, eval-judge.js, issue-poller.js, ci.yml', note: 'Tier-aware gating (shadow/flag/approval/block), approvals.js cards, CI grader gate, NightlyEval auto-judge.' },
         { id: 'hp7', num: '7', name: 'Safety / Security', status: 'STRONG', pct: 95, color: '#34d399', files: 'access-auth.js, rebac-engine.js, safety-filter.js, issue-triage-graph.js', note: 'Fail-closed JWT, ReBAC, unsafe triage short-circuit before LLM calls.' },
-        { id: 'hp8', num: '8', name: 'Observability / Cost', status: 'GOOD', pct: 84, color: '#38bdf8', files: 'telemetry-daemon.js, ai-ledger.js, dispatch-cap.js', note: 'Live telemetry, paid-run cap, ledger callbacks on LangChain calls.' },
+        { id: 'hp8', num: '8', name: 'Observability / Cost', status: 'STRONG', pct: 93, color: '#34d399', files: 'telemetry-daemon.js, claude-usage.mjs, hermes-usage.mjs, costs.js', note: 'Recycled-PID-safe telemetry, unified trace_id ledger, score-per-$ efficiencyByTrace() in /api/costs.' },
       ];
 
       const VIEWS = {
@@ -1630,7 +1630,7 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
           traces: [
             { id: 'all', label: 'All 8 Pillars' },
             { id: 'closed_loop', label: 'Closed Quality Loop', nodes: ['core', 'hp1', 'hp5', 'hp6', 'hp7', 'hp8'] },
-            { id: 'thin', label: 'Next Priorities', nodes: ['core', 'hp4', 'hp5'] },
+            { id: 'thin', label: 'Good (Expand Later)', nodes: ['core', 'hp2', 'hp4'] },
           ],
         },
       };
