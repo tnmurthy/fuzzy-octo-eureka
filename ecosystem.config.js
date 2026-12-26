@@ -60,6 +60,9 @@ module.exports = {
       autorestart: false,
       cron_restart: '30 2 * * *',
       max_memory_restart: '256M',
+      env: {
+        EVAL_NIGHTLY_JUDGE: 'on',
+      },
     },
     {
       // GitHub issues labelled agent:ready -> agent runs -> PRs. Idles (and

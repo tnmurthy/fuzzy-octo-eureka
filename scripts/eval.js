@@ -26,7 +26,18 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 function parseArgs(argv) {
-  const o = { agent: 'hermes', tasks: [], allowPaid: false, keep: false, record: true, json: false, list: false, minPass: undefined, judge: false, judgeModel: undefined };
+  const o = {
+    agent: 'hermes',
+    tasks: [],
+    allowPaid: false,
+    keep: false,
+    record: true,
+    json: false,
+    list: false,
+    minPass: undefined,
+    judge: process.env.EVAL_JUDGE === 'true',
+    judgeModel: process.env.EVAL_JUDGE_MODEL || undefined,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--agent') o.agent = argv[++i];

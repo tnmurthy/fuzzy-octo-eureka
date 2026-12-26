@@ -45,3 +45,17 @@ test('outside the window it exits at once', () => {
   assert.equal(r.status, 0);
   assert.match(r.stdout, /outside the never h window/);
 });
+
+test('buildEvalArgs enables --judge by default and honors opt-out and judgeModel', () => {
+  const { buildEvalArgs, summarizeJudge } = require('./eval-nightly');
+  assert.ok(buildEvalArgs({ agent: 'hermes' }).includes('--judge'));
+  const withModel = buildEvalArgs({ agent: 'hermes', judge: true, judgeModel: 'gemma3:4b' });
+  assert.ok(withModel.includes('--judge-model'));
+  assert.ok(withModel.includes('gemma3:4b'));
+  assert.ok(!buildEvalArgs({ agent: 'hermes', judge: false }).includes('--judge'));
+  assert.equal(
+    summarizeJudge([{ details: { judge: { score: 4 } } }, { details: { judge: { score: 5 } } }, { details: {} }]),
+    4.5
+  );
+  assert.equal(summarizeJudge([{ details: {} }]), null);
+});
