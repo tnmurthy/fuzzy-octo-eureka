@@ -423,8 +423,8 @@ ensure_docker() {
   if command -v orb >/dev/null 2>&1; then
     echo "== sandbox: Docker is not running - starting OrbStack"
     orb start >/dev/null 2>&1 || true
-    local i
-    for i in $(seq 1 30); do docker info >/dev/null 2>&1 && return 0; sleep 2; done
+    local i tries="${DOCKER_WAIT_TRIES:-30}" wait_s="${DOCKER_WAIT_SLEEP:-2}"
+    for i in $(seq 1 "$tries"); do docker info >/dev/null 2>&1 && return 0; [ "$wait_s" != "0" ] && sleep "$wait_s"; done
   fi
   echo "== sandbox: Docker is not reachable, so the local agent was not started (start OrbStack, or set AGENT_HERMES_SANDBOX=off)"
   return 1

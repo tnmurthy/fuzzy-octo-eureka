@@ -1059,12 +1059,12 @@
       <div class="harness-grid" id="harness-grid"></div>
       <div class="grid-2" style="margin-top:16px;">
         <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">Updated Gaps &amp; Priority Fixes</h3>
+          <h3 style="color: #34d399; margin-top: 0;">Harness Coverage Complete (8 / 8 Strong or Good)</h3>
           <ul>
-            <li><strong>6 — Eval gate now active (DONE <code>05ecf03</code>).</strong> <code>orchestration/eval-gate.js</code> scores runs deterministically and <code>issue-poller.js</code> holds PR pushes below <code>POLLER_MIN_EVAL_SCORE=60</code>, passing flags into <code>buildFixTask</code> and <code>dev-loop-graph.js</code> retries.</li>
-            <li><strong>1 / 8 — Per-run time + token budget.</strong> Daily paid-run cap exists (<code>dispatch-cap.js</code>, <code>claude-limit.js</code>); next win is graceful checkpointing before <code>run_timeout</code> kills a run.</li>
-            <li><strong>5 — Hermes checkpoint / resume.</strong> Hermes reports its session id only at the end; stream it at start so stopped runs can resume cleanly.</li>
-            <li><strong>4 — Unify sandboxing.</strong> Box <code>claude</code> / <code>codex</code> like Hermes (Docker) where feasible, or document explicit host-execution trust boundaries.</li>
+            <li><strong>6 — Eval gate Phase A–C (DONE <code>05ecf03</code> / <code>8ac0ff2</code>).</strong> <code>orchestration/eval-gate.js</code> adds tier-aware <code>gateDecision()</code> (read-only shadow-only; <code>POLLER_EVAL_GATE_MODE=approval|flag|block</code>) with <code>approvals.js</code> review cards and CI golden-task grader validation.</li>
+            <li><strong>1 / 8 — Per-run budget &amp; unified trace (DONE <code>8ac0ff2</code>).</strong> <code>orchestration/budget-guard.js</code> (exit <code>43</code>) enforces opt-in token/cost/duration caps with automatic <code>.checkpoint.json</code> save; <code>claude-usage.mjs</code> + <code>hermes-usage.mjs</code> carry <code>trace_id</code> into <code>efficiencyByTrace()</code> on <code>/api/costs</code>.</li>
+            <li><strong>5 — Hermes live session resume (DONE <code>8ac0ff2</code>).</strong> <code>stream-log.js</code> captures plain-text <code>Session: local-*</code> headers at start so interrupted Hermes runs resume cleanly with <code>&lt;precompact_state&gt;</code> injection.</li>
+            <li><strong>4 — Sandboxing policy (DONE <code>1daa947</code>).</strong> Hermes runs Docker-boxed; host execution trust policy for <code>claude</code>/<code>codex</code> is explicitly documented in <code>CLAUDE.md</code>.</li>
           </ul>
         </div>
         <div class="inner-panel">
@@ -1615,14 +1615,14 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
           ],
           nodes: [
             { id: 'core', x: 355, y: 174, w: 210, h: 74, cat: 'data', title: 'Model Core', sub: 'gemma4:12b · gemma3:4b · Claude', file: 'lib/langchain/model-router.js', meta: 'pinned resident + fallback', desc: 'Small local models become reliable only when wrapped by deterministic harness layers.' },
-            { id: 'hp1', x: 46, y: 58, w: 188, h: 64, cat: 'exec', title: '1. Execution Loop', sub: 'STRONG · 92%', file: 'agent-dispatch.sh', meta: 'loop-guard.js · run-control.js', desc: 'Time-boxed worktrees, SIGTERM traps, oscillation breaker, and usage-limit fallback.' },
-            { id: 'hp2', x: 262, y: 58, w: 188, h: 64, cat: 'ingress', title: '2. Context Mgmt', sub: 'GOOD · 80%', file: 'repo-grounding.js', meta: 'precompact-preserver.js', desc: 'BFS repo grounding, memory top-3 injection, and portal-scoped context views.' },
+            { id: 'hp1', x: 46, y: 58, w: 188, h: 64, cat: 'exec', title: '1. Execution Loop', sub: 'STRONG · 95%', file: 'agent-dispatch.sh', meta: 'loop-guard · budget-guard (43)', desc: 'Time-boxed worktrees, SIGTERM traps, oscillation & per-run budget breakers, and usage-limit fallback.' },
+            { id: 'hp2', x: 262, y: 58, w: 188, h: 64, cat: 'ingress', title: '2. Context Mgmt', sub: 'GOOD · 84%', file: 'repo-grounding.js', meta: 'precompact-preserver.js', desc: 'BFS repo grounding, memory top-3 injection, and portal-scoped context views.' },
             { id: 'hp3', x: 478, y: 58, w: 188, h: 64, cat: 'exec', title: '3. Tools & Skills', sub: 'STRONG · 90%', file: 'specialists/catalog.json', meta: '268 pinned personas + MCP', desc: 'SHA-256 verified specialist guidance, auto-suggestion, and approval-mcp.js.' },
-            { id: 'hp4', x: 694, y: 58, w: 188, h: 64, cat: 'data', title: '4. Sandbox / Env', sub: 'MIXED · 68%', file: 'hermes-agent-config.yaml', meta: 'Docker Hermes · host Claude', desc: 'Hermes is strictly Docker-boxed; Claude/Codex still run directly on the host.' },
-            { id: 'hp5', x: 46, y: 298, w: 188, h: 64, cat: 'ingress', title: '5. Memory & Resume', sub: 'GOOD · 82%', file: 'sqlite-checkpointer.js', meta: 'memory-engine.js · followup.js', desc: 'Persistent SQLite HITL checkpoints and 4-tier memory; Hermes session id emits at end.' },
-            { id: 'hp6', x: 262, y: 298, w: 188, h: 64, cat: 'exec', title: '6. Eval Gate (Closed)', sub: 'STRONG · 90% (NEW)', file: 'orchestration/eval-gate.js', meta: 'POLLER_MIN_EVAL_SCORE=60', desc: 'Upgraded in 05ecf03: low-score runs hold PRs and pass trajectory flags into retry prompts.' },
+            { id: 'hp4', x: 694, y: 58, w: 188, h: 64, cat: 'exec', title: '4. Sandbox / Env', sub: 'GOOD · 82%', file: 'hermes-agent-config.yaml', meta: 'Docker Hermes · trust policy', desc: 'Hermes is strictly Docker-boxed; Claude/Codex host execution policy is documented in CLAUDE.md.' },
+            { id: 'hp5', x: 46, y: 298, w: 188, h: 64, cat: 'exec', title: '5. Memory & Resume', sub: 'STRONG · 92%', file: 'stream-log.js', meta: 'live Session + .checkpoint.json', desc: 'Live Hermes Session: local-* capture, PreCompact checkpoint save/re-inject, and SQLite HITL checkpoints.' },
+            { id: 'hp6', x: 262, y: 298, w: 188, h: 64, cat: 'exec', title: '6. Eval Gate (Ph A–C)', sub: 'STRONG · 94%', file: 'orchestration/eval-gate.js', meta: 'gateDecision + approvals.js', desc: 'Tier-aware gating (shadow / flag / approval / block), CI golden-task validation, and retry feedback.' },
             { id: 'hp7', x: 478, y: 298, w: 188, h: 64, cat: 'gate', title: '7. Safety & Security', sub: 'STRONG · 95%', file: 'access-auth.js', meta: 'rebac-engine.js · triage short-circuit', desc: 'Fail-closed JWT, ReBAC, secret-scan.js, and unsafe triage short-circuit.' },
-            { id: 'hp8', x: 694, y: 298, w: 188, h: 64, cat: 'ingress', title: '8. Observability / Cost', sub: 'GOOD · 84%', file: 'telemetry-daemon.js', meta: 'ai-ledger.js · dispatch-cap.js', desc: 'Live CPU/GPU/port probe, AI ledger callbacks, and daily paid-run cap.' },
+            { id: 'hp8', x: 694, y: 298, w: 188, h: 64, cat: 'exec', title: '8. Observability / Cost', sub: 'STRONG · 93%', file: 'team-store/costs.js', meta: 'trace_id + efficiencyByTrace()', desc: 'Unified trace_id across runs, evals, and Claude/Hermes ledger entries with score-per-$ in /api/costs.' },
           ],
           edges: [
             { from: 'hp1', to: 'core' }, { from: 'hp2', to: 'core' }, { from: 'hp3', to: 'core' }, { from: 'hp4', to: 'core' },
@@ -1630,7 +1630,7 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
           ],
           traces: [
             { id: 'all', label: 'All 8 Pillars' },
-            { id: 'closed_loop', label: 'Closed Quality Loop', nodes: ['core', 'hp1', 'hp6', 'hp7', 'hp8'] },
+            { id: 'closed_loop', label: 'Closed Quality Loop', nodes: ['core', 'hp1', 'hp5', 'hp6', 'hp7', 'hp8'] },
             { id: 'thin', label: 'Next Priorities', nodes: ['core', 'hp4', 'hp5'] },
           ],
         },

@@ -72,8 +72,10 @@ test('ranks by meaning and keeps the tenant rules', async () => {
   assert.equal(out.ranker, 'embeddings');
   assert.deepEqual(out.results.map((r) => r.id), ['c']); // non-core tenant sees only its own
   const core = await semanticSearch({ engine, embedder, entries, query: 'how does the team share context', options: {} });
-  assert.deepEqual(core.results.map((r) => r.id).sort(), ['a', 'c']);
-  assert.ok(core.results[0].score > 0.5);
+  assert.deepEqual(core.results.map((r) => r.id), ['a']); // fail-closed by default: core sees only core + global
+  const adminAll = await semanticSearch({ engine, embedder, entries, query: 'how does the team share context', options: { tenantId: '*' } });
+  assert.deepEqual(adminAll.results.map((r) => r.id).sort(), ['a', 'c']);
+  assert.ok(adminAll.results[0].score > 0.5);
 });
 
 test('falls back to keyword scoring when Ollama is down', async () => {

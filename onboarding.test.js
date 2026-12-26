@@ -102,8 +102,8 @@ test('memory engine supports Hub and Spoke scoping and promotion', () => {
     tags: ['hub', 'invariant', 'security']
   });
 
-  // 3. Search as client-app project
-  const searchResults = mem.search('credentials database', { projectId: 'client-app' });
+  // 3. Search as client-app project (tenant-scoped under fail-closed isolation)
+  const searchResults = mem.search('credentials database', { tenantId: 'tenant:client_a', projectId: 'client-app' });
   assert.ok(searchResults.length >= 2, 'Should match both local spoke memory and global hub memory');
 
   const hubFound = searchResults.find(r => r.id === hubMem.id);

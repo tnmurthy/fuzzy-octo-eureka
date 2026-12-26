@@ -292,6 +292,7 @@ function boxed(t, { docker = 'ok', evil = false, readonly = false, sandboxOff = 
   fs.writeFileSync(path.join(t.bin, 'hermes-stub'), BOXED_HERMES, { mode: 0o755 });
   fs.writeFileSync(path.join(t.bin, 'docker'), `#!/usr/bin/env bash\n${docker === 'ok' ? 'exit 0' : 'exit 1'}\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(t.bin, 'orb'), '#!/usr/bin/env bash\nexit 1\n', { mode: 0o755 });
+  if (docker !== 'ok') env = { DOCKER_WAIT_TRIES: '1', DOCKER_WAIT_SLEEP: '0', ...env };
   const home = path.join(t.dir, 'agent-home');
   const seenHome = path.join(t.dir, 'seen-home');
   const seenPrompt = path.join(t.dir, 'seen-prompt');
