@@ -632,44 +632,41 @@ if (require.main === module) {
           reviewAgent: process.env.POLLER_REVIEW_AGENT || ((process.env.POLLER_DEFAULT_AGENT || 'hermes') === 'hermes' ? 'off' : 'claude'),
           // agency-agents persona for reviews; 'off' for none.
           // Auto-pick a specialist (local models, free). POLLER_AUTO_SPECIALIST=false: off.
-          suggestSpecialist: process.env.POLLER_AUTO_SPECIALIST === 'false' ? null : async (text) => {
-            const res = await fetch(`${DASHBOARD}/api/agents/specialists/suggest?q=${encodeURIComponent(text.slice(0, 500))}`, { signal: AbortSignal.timeout(10000) });
-            const body = await res.json().catch(() => ({}));
-            const top = res.ok && Array.isArray(body.suggestions) ? body.suggestions[0] : null;
-            return top && /^[a-z0-9][a-z0-9-]{1,60}$/.test(top.slug) ? top.slug : null;
-          },
-          // Minimum eval_score required to push/open a PR (default 60; 0 disables).
-          minEvalScore: Number.isFinite(Number(process.env.POLLER_MIN_EVAL_SCORE))
-            ? Number(process.env.POLLER_MIN_EVAL_SCORE)
-            : 60,
-          evalGateMode: String(process.env.POLLER_EVAL_GATE_MODE || 'block').trim().toLowerCase(),
-          requestGateApproval: async (payload) => {
-            const res = await fetch(`${DASHBOARD}/api/agents/approvals/gate-review`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-              signal: AbortSignal.timeout(10000),
-            });
-            const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(body.error || `approval HTTP ${res.status}`);
-            return body;
-          },
-          // Opt-in LangGraph issue triage behind USE_LANGGRAPH=true.
-          triageIssue: require('../lib/langchain/models').useLangGraph()
-            ? (() => {
-                const { createIssueTriageGraph } = require('../lib/langgraph/issue-triage-graph');
-                const pickSpec = process.env.POLLER_AUTO_SPECIALIST === 'false'
-                  ? async () => null
-                  : async (text) => {
-                      const res = await fetch(`${DASHBOARD}/api/agents/specialists/suggest?q=${encodeURIComponent(text.slice(0, 500))}`, { signal: AbortSignal.timeout(10000) });
-                      const body = await res.json().catch(() => ({}));
-                      const top = res.ok && Array.isArray(body.suggestions) ? body.suggestions[0] : null;
-                      return top && /^[a-z0-9][a-z0-9-]{1,60}$/.test(top.slug) ? top.slug : null;
-                    };
-                const triageGraph = createIssueTriageGraph({ pickSpecialist: pickSpec });
-                return (input) => triageGraph.invoke(input);
-              })()
-            : null,
+          ...(() => {
+            const pickSpec = process.env.POLLER_AUTO_SPECIALIST === 'false' ? null : async (text) => {
+              const res = await fetch(`${DASHBOARD}/api/agents/specialists/suggest?q=${encodeURIComponent(text.slice(0, 500))}`, { signal: AbortSignal.timeout(10000) });
+              const body = await res.json().catch(() => ({}));
+              const top = res.ok && Array.isArray(body.suggestions) ? body.suggestions[0] : null;
+              return top && /^[a-z0-9][a-z0-9-]{1,60}$/.test(top.slug) ? top.slug : null;
+            };
+            return {
+              suggestSpecialist: pickSpec,
+              // Minimum eval_score required to push/open a PR (default 60; 0 disables).
+              minEvalScore: Number.isFinite(Number(process.env.POLLER_MIN_EVAL_SCORE))
+                ? Number(process.env.POLLER_MIN_EVAL_SCORE)
+                : 60,
+              evalGateMode: String(process.env.POLLER_EVAL_GATE_MODE || 'block').trim().toLowerCase(),
+              requestGateApproval: async (payload) => {
+                const res = await fetch(`${DASHBOARD}/api/agents/approvals/gate-review`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                  signal: AbortSignal.timeout(10000),
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(body.error || `approval HTTP ${res.status}`);
+                return body;
+              },
+              // Opt-in LangGraph issue triage behind USE_LANGGRAPH=true.
+              triageIssue: require('../lib/langchain/models').useLangGraph()
+                ? (() => {
+                    const { createIssueTriageGraph } = require('../lib/langgraph/issue-triage-graph');
+                    const triageGraph = createIssueTriageGraph({ pickSpecialist: pickSpec || (async () => null) });
+                    return (input) => triageGraph.invoke(input);
+                  })()
+                : null,
+            };
+          })(),
           // Review -> fix rounds per PR (0 = reviewer only comments). Each
           // round is one more paid claude run plus a re-review.
           fixRounds: Math.max(0, Math.min(3, Number(process.env.POLLER_FIX_ROUNDS ?? 1) || 0)),

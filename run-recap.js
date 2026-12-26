@@ -12,7 +12,6 @@
 // Milestones: automatic (plan approved, document written, changes saved)
 // or set by the person ("Mark as milestone"), kept per portal in marksFile.
 
-const fs = require('fs');
 const path = require('path');
 const { z } = require('zod');
 const { rootOf, threadRuns } = require('./agent-queue');
@@ -129,16 +128,7 @@ const within = (promise, ms, fallback) => new Promise((resolve) => {
   Promise.resolve(promise).then((v) => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve(fallback); });
 });
 
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
-}
-
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
-  fs.renameSync(tmp, file);
-}
+const { readJson, writeJsonAtomic } = require('./lib/json-store');
 
 /**
  * @param {object} deps

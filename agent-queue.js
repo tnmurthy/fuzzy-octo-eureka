@@ -12,8 +12,6 @@
 // person edits or retries it. State: logs/agent-queue.json (atomic writes).
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 
 const MAX_TEXT = 8000;
@@ -38,16 +36,7 @@ function threadRuns(runs, rootId) {
     .sort((a, b) => String(a.started_at || '').localeCompare(String(b.started_at || '')));
 }
 
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
-}
-
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
-  fs.renameSync(tmp, file);
-}
+const { readJson, writeJsonAtomic } = require('./lib/json-store');
 
 /**
  * @param {object} deps

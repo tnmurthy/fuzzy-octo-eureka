@@ -23,9 +23,8 @@
 
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
+const { readJson, writeJsonAtomic } = require('./lib/json-store');
 
 const MAX_ALWAYS_ALLOW = 200;
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -47,17 +46,6 @@ function summarise(tool, input) {
   const i = input && typeof input === 'object' ? input : {};
   const text = i.command ?? i.file_path ?? i.notebook_path ?? i.url ?? i.pattern ?? JSON.stringify(i);
   return String(text).slice(0, MAX_INPUT_CHARS);
-}
-
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return fallback; }
-}
-
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
-  fs.renameSync(tmp, file);
 }
 
 function createApprovals({ file, now = Date.now, timeoutMs = DEFAULT_TIMEOUT_MS, onChange = () => {} }) {

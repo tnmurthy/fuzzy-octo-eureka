@@ -10,6 +10,7 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 const { getHostSpecs } = require('./host-specs');
+const { loadEnv } = require('./load-env');
 
 const DASHBOARD_DIR = __dirname;
 const TELEMETRY_FILE = path.join(DASHBOARD_DIR, 'telemetry.json');
@@ -18,24 +19,16 @@ const LOCK_FILE = path.join(DASHBOARD_DIR, '.telemetry-daemon.lock');
 const LOGS_DIR = path.join(DASHBOARD_DIR, 'logs');
 const DAEMON_LOG = path.join(LOGS_DIR, 'daemon.log');
 
-// Load .env if present
-const envValues = {};
-const envFile = path.join(DASHBOARD_DIR, '.env');
-if (fs.existsSync(envFile)) {
-  for (const line of fs.readFileSync(envFile, 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m) envValues[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-}
+loadEnv(DASHBOARD_DIR);
 
-const OPERATOR_HOME = envValues['OPERATOR_HOME'] || process.env.HOME || process.env.USERPROFILE || os.homedir();
-const STACK_ROOT = envValues['STACK_ROOT'] || path.resolve(DASHBOARD_DIR, '..', '..', '..');
+const OPERATOR_HOME = process.env.OPERATOR_HOME || process.env.HOME || process.env.USERPROFILE || os.homedir();
+const STACK_ROOT = process.env.STACK_ROOT || path.resolve(DASHBOARD_DIR, '..', '..', '..');
 const APP_LOG_FILE = path.join(STACK_ROOT, '04_internal', 'logs', 'app.log');
 
 const POLL_INTERVAL_MS = 5000;
 const HISTORY_MAX_POINTS = 720;
-const OLLAMA_HOST = envValues['OLLAMA_HOST'] || '127.0.0.1';
-const OLLAMA_PORT = Number(envValues['OLLAMA_PORT']) || 11434;
+const OLLAMA_HOST = process.env.OLLAMA_HOST || '127.0.0.1';
+const OLLAMA_PORT = Number(process.env.OLLAMA_PORT) || 11434;
 const OPENCLAW_PORT = 18789;
 const OPENHANDS_PORT = Number(process.env.OPENHANDS_PORT) || 3000;
 const FREEFALL_PORT = Number(process.env.FREEFALL_PORT) || 8765;
