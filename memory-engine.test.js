@@ -95,3 +95,31 @@ test('memory engine stores, persists, and matches failure antidotes', () => {
   // Cleanup
   try { fs.unlinkSync(tmpPath); } catch (_) {}
 });
+
+test('filterEntries is fail-closed by default and respects explicit rollback flag', () => {
+  const tmpPath = path.join(os.tmpdir(), `drisyon-tenant-${Date.now()}.json`);
+  const engine = new DrisyonMemoryEngine({ storagePath: tmpPath });
+  const prev = process.env.STRICT_TENANT_ISOLATION;
+  const entries = [
+    { id: 'm1', tenantId: 'tenant:drisyon_core', projectId: 'global', content: 'core entry' },
+    { id: 'm2', tenantId: 'tenant:client_a', projectId: 'global', content: 'client A entry' },
+    { id: 'm3', tenantId: 'global', projectId: 'global', content: 'global entry' },
+  ];
+
+  try {
+    delete process.env.STRICT_TENANT_ISOLATION;
+    const strictDefault = engine.filterEntries(entries).map((e) => e.id);
+    assert.deepEqual(strictDefault, ['m1', 'm3']);
+
+    const adminAll = engine.filterEntries(entries, { tenantId: '*' }).map((e) => e.id);
+    assert.deepEqual(adminAll, ['m1', 'm2', 'm3']);
+
+    process.env.STRICT_TENANT_ISOLATION = 'false';
+    const rollback = engine.filterEntries(entries).map((e) => e.id);
+    assert.deepEqual(rollback, ['m1', 'm2', 'm3']);
+  } finally {
+    if (prev === undefined) delete process.env.STRICT_TENANT_ISOLATION;
+    else process.env.STRICT_TENANT_ISOLATION = prev;
+    try { fs.unlinkSync(tmpPath); } catch (_) {}
+  }
+});

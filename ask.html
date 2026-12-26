@@ -24,8 +24,18 @@
     </div>
     <nav class="ask-nav">
       <span class="ask-chip" id="budget" title="Expert (paid) runs used today across the team" hidden></span>
-      <a class="ask-link" id="ops-link" href="/agents/ops" hidden>Ops console →</a>
-      <a class="ask-link" href="/">← Dashboard</a>
+      <a class="ask-link" id="ops-link" href="/agents/ops" hidden>Ops →</a>
+      <a class="ask-link" href="/wiki">Wiki</a>
+      <details style="position:relative; display:inline-block;">
+        <summary class="ask-link" style="cursor:pointer; list-style:none;">More ▾</summary>
+        <div style="position:absolute; right:0; top:calc(100% + 6px); min-width:175px; background:#0f172a; border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:6px; display:flex; flex-direction:column; gap:4px; z-index:60; box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+          <a class="ask-link" href="/">← Dashboard</a>
+          <a class="ask-link" href="/spec">Dev Workbench</a>
+          <a class="ask-link" href="/evals">Evals Lab</a>
+          <a class="ask-link" href="/context">Context</a>
+          <a class="ask-link" href="/costing">Costing</a>
+        </div>
+      </details>
     </nav>
   </header>
 

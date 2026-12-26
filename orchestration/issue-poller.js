@@ -17,6 +17,8 @@
 // The core (createPoller) takes every side effect as a dependency and is
 // tested with stubs; the bottom of this file wires the real ones.
 
+const crypto = require('crypto');
+
 const LABELS = {
   ready: 'agent:ready',
   running: 'agent:running',
@@ -192,6 +194,7 @@ function createPoller(deps) {
       task: buildReviewTask({ repo: job.repo, number: job.number, pr, base: job.base, title: job.title, issueBody: job.issueBody }),
       readOnly: true,
       reviewBase: job.base,
+      ...(job.traceId ? { traceId: job.traceId } : {}),
       ...(reviewSpecialist ? { specialist: reviewSpecialist } : {}),
     });
     state.active[runId] = {
@@ -208,7 +211,11 @@ function createPoller(deps) {
   // Agent to agent: hand the review (and optional eval-gate flags) to the worker by resuming its session.
   async function startFix(job, reviewText, evalInfo = null) {
     const round = (job.round || 0) + 1;
-    const { runId } = await dispatch({ followUpOf: job.workRunId, task: buildFixTask(reviewText, round, fixRounds, evalInfo) });
+    const { runId } = await dispatch({
+      followUpOf: job.workRunId,
+      task: buildFixTask(reviewText, round, fixRounds, evalInfo),
+      ...(job.traceId ? { traceId: job.traceId } : {}),
+    });
     state.active[runId] = { ...job, kind: 'fix', round, dispatchedAt: now() };
     await github.comment(job.repo, job.pr, `Sent the review back to the agent that wrote this PR (round ${round} of ${fixRounds}, run \`${runId}\`). It will push fixes here, or explain why not.`);
     log(`[poller] ${job.repo}#${job.pr} fix round ${round} -> run ${runId}`);
@@ -297,7 +304,7 @@ function createPoller(deps) {
         head: branch,
         base: job.base,
         title: job.title,
-        body: `Closes #${number}\n\nAgent \`${job.agent}\`, run \`${runId}\`, ${run.duration_s ?? '?'}s, ${commits} commit(s).`,
+        body: `Closes #${number}\n\nAgent \`${job.agent}\`, run \`${runId}\`, ${run.duration_s ?? '?'}s, ${commits} commit(s).${job.traceId ? `\n\nTrace: \`${job.traceId}\`` : ''}`,
       });
       await setLabel(repo, number, LABELS.running, LABELS.review);
       const reviewing = reviewAgent !== 'off';
@@ -427,13 +434,14 @@ function createPoller(deps) {
     }
     const base = await defaultBranch(repo);
     const branch = `agent/issue-${number}-${now().toString(36)}`;
+    const traceId = crypto.randomUUID();
 
     try {
       git(['fetch', 'origin', base], target.path);
       git(['branch', branch, `origin/${base}`], target.path);
-      const { runId } = await dispatch({ agent, repo: target.name, branch, task: buildTask(repo, issue), confirmed, issueRepo: repo, issueNumber: issue.number, ...(specialist ? { specialist } : {}) });
+      const { runId } = await dispatch({ agent, repo: target.name, branch, task: buildTask(repo, issue), confirmed, issueRepo: repo, issueNumber: issue.number, traceId, ...(specialist ? { specialist } : {}) });
       state.active[runId] = {
-        repo, number, branch, base, agent, ...(specialist ? { specialist } : {}), path: target.path, name: target.name,
+        repo, number, branch, base, agent, traceId, ...(specialist ? { specialist } : {}), path: target.path, name: target.name,
         title: issue.title, issueBody: String(issue.body || '').slice(0, 3000), dispatchedAt: now(),
       };
       persist();

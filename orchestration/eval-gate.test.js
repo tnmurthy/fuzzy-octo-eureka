@@ -86,6 +86,7 @@ test('eval-gate: CLI writes eval.json and outputs compact JSON', () => {
     '--exit', '0',
     '--status', 'done',
     '--agent', 'claude',
+    '--trace-id', 'trace-abc-123',
     '--out', outFile,
   ], { encoding: 'utf8' });
 
@@ -93,5 +94,7 @@ test('eval-gate: CLI writes eval.json and outputs compact JSON', () => {
   const parsed = JSON.parse(r.stdout);
   const saved = JSON.parse(fs.readFileSync(outFile, 'utf8'));
   assert.equal(parsed.eval_score, saved.eval_score);
+  assert.equal(parsed.trace_id, 'trace-abc-123');
+  assert.equal(saved.trace_id, 'trace-abc-123');
   assert.equal(saved.trajectory_ok, true);
 });

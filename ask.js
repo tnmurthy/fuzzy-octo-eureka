@@ -312,6 +312,31 @@
         try { const m = await window.AskDraft.undo(latest); if (m) { $('reply-msg').className = 'ask-msg'; $('reply-msg').textContent = m; refreshDraft(); } } catch (err) { $('reply-msg').className = 'ask-msg err'; $('reply-msg').textContent = `Could not undo: ${err.message}`; }
       }));
     }
+    if (failed) {
+      const helperSel = $('reply-helper');
+      if (helperSel && (state.admin || !['readonly', 'claude', 'off'].includes(state.mode))) {
+        chips.push(chip('↻ Retry with Expert', () => {
+          helperSel.value = 'claude';
+          fill('Retry this task carefully, inspect what went wrong in the previous attempt, and verify with tests.');
+        }, ' go'));
+      }
+      chips.push(chip('📄 Inspect Diff', () => {
+        const filesEl = document.getElementById('files') || document.querySelector('[data-files], .ask-files');
+        if (filesEl) filesEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else { $('reply-msg').className = 'ask-msg'; $('reply-msg').textContent = 'No diff panel available for this turn.'; }
+      }));
+      if (window.AskDraft && typeof window.AskDraft.discard === 'function') {
+        chips.push(chip('🗑 Discard Draft', async () => {
+          try {
+            const msg = await window.AskDraft.discard(latest);
+            if (msg) { $('reply-msg').className = 'ask-msg'; $('reply-msg').textContent = msg; refreshDraft(); }
+          } catch (err) {
+            $('reply-msg').className = 'ask-msg err';
+            $('reply-msg').textContent = `Could not discard: ${err.message}`;
+          }
+        }));
+      }
+    }
     for (const [label, text] of QUICK[failed ? 'failed' : latest.kind] || []) chips.push(chip(label, () => fill(text)));
     box.replaceChildren(...chips);
   }

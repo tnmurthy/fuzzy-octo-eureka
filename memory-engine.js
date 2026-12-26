@@ -183,11 +183,12 @@ class DrisyonMemoryEngine {
   }
 
   // Tenant / project / category rules shared by every search.
-  // When STRICT_TENANT_ISOLATION=true, core tenant queries only see their own
-  // and global entries. Non-core tenants always only see their own.
+  // Fail-closed by default: core tenant queries only see their own and global
+  // entries unless STRICT_TENANT_ISOLATION='false' is explicitly set.
+  // Non-core tenants always only see their own.
   filterEntries(entries, options = {}) {
     const { tenantId = 'tenant:drisyon_core', projectId = null, category = null } = options;
-    const strict = process.env.STRICT_TENANT_ISOLATION === 'true';
+    const strict = process.env.STRICT_TENANT_ISOLATION !== 'false';
     return entries.filter(
       (mem) =>
         (!strict && tenantId === 'tenant:drisyon_core'

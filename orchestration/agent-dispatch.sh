@@ -175,10 +175,12 @@ log="$RUNS_DIR/$run_id.log"
 runs="$RUNS_DIR/runs.jsonl"
 base="$(git -C "$(native "$worktree")" rev-parse --abbrev-ref origin/HEAD 2>/dev/null || echo main)"
 started=$(date +%s)
+trace_id="${AGENT_TRACE_ID:-$run_id}"
+soft_budget_s="${SOFT_BUDGET_SECONDS:-$(( LOCAL_TIMEOUT_SECONDS * 80 / 100 ))}"
 
 # AGENT_TASK_TITLE (set by the dashboard) is the task alone, without the
 # specialist guidance and memories appended to the prompt file.
-node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" agent="$agent" repo="$repo" \
+node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" trace_id="$trace_id" agent="$agent" repo="$repo" \
   branch="$branch" worktree="$worktree" log="$log" status=running \
   task="$(if [ -n "${AGENT_TASK_TITLE:-}" ]; then printf '%s' "$AGENT_TASK_TITLE" | head -c 160; else head -c 160 "$prompt_file"; fi | tr '\r\n' '  ')" \
   ${AGENT_SPECIALIST:+"specialist=$AGENT_SPECIALIST"} ${AGENT_PARENT_RUN:+"parent=$AGENT_PARENT_RUN"} \
@@ -656,6 +658,7 @@ eval_args=()
 if [ "${AGENT_EVAL_GATE:-on}" != off ] && [ -f "$HERE/eval-gate.js" ]; then
   eval_json="$(node "$(native "$HERE/eval-gate.js")" --log "$(native "$log")" --worktree "$(native "$worktree")" \
     --base "$base" --exit "$exit_code" --status "$status" --agent "$agent" \
+    --trace-id "$trace_id" \
     --out "$(native "$RUNS_DIR/$run_id.eval.json")" 2>/dev/null || true)"
   if [ -n "$eval_json" ]; then
     while IFS= read -r kv; do [ -n "$kv" ] && eval_args+=("$kv"); done < <(
@@ -664,10 +667,18 @@ if [ "${AGENT_EVAL_GATE:-on}" != off ] && [ -f "$HERE/eval-gate.js" ]; then
   fi
 fi
 
-node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" status="$status" \
-  exit_code:="$exit_code" duration_s:="$(( $(date +%s) - started ))" \
+duration_s=$(( $(date +%s) - started ))
+budget_args=()
+if [ "${soft_budget_s:-0}" -gt 0 ] && [ "$duration_s" -ge "$soft_budget_s" ]; then
+  echo "== budget-warning: elapsed ${duration_s}s >= soft budget ${soft_budget_s}s (trace_id=${trace_id})" >> "$log"
+  budget_args+=("soft_budget_exceeded:=true")
+fi
+
+node "$(native "$HERE/runlog.mjs")" "$runs" id="$run_id" trace_id="$trace_id" status="$status" \
+  exit_code:="$exit_code" duration_s:="$duration_s" \
   commits_ahead:="$commits" head="$(git -C "$(native "$worktree")" rev-parse --short HEAD)" \
   finished_at="$(iso_date)" ${escalated:+escalated:="$escalated"} ${fallback:+fallback="$fallback"} \
+  ${budget_args[@]+"${budget_args[@]}"} \
   ${eval_args[@]+"${eval_args[@]}"}
 
 echo "$run_id $status (exit $exit_code) log: $log"

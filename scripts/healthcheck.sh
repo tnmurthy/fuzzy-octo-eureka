@@ -114,8 +114,36 @@ if [ "$JSON_MODE" = false ]; then
   echo -e "${BOLD}PM2 Supervision:${NC}"
   if command -v pm2 >/dev/null 2>&1; then
     pm2 status 2>/dev/null || echo -e "  ${YELLOW}PM2 daemon not currently running. Run 'pm2 start ecosystem.config.js'.${NC}"
+    pm2 jlist 2>/dev/null | node -e '
+      const fs = require("fs");
+      let list = [];
+      try { list = JSON.parse(fs.readFileSync(0, "utf8")); } catch { process.exit(0); }
+      const high = list.filter((p) => (p.pm2_env && p.pm2_env.restart_time || 0) > 50);
+      if (high.length) {
+        console.log("\nHigh restart-count warning (>50 restarts):");
+        for (const p of high) console.log(`  - ${p.name}: ${p.pm2_env.restart_time} restarts (${p.pm2_env.status})`);
+      }
+    ' 2>/dev/null || true
   else
     echo -e "  ${YELLOW}PM2 command not in PATH.${NC}"
+  fi
+
+  # Port Registry Check (infra/ports.json)
+  if [ -f "infra/ports.json" ] && command -v node >/dev/null 2>&1; then
+    echo ""
+    echo -e "${BOLD}Port Registry (infra/ports.json):${NC}"
+    node -e '
+      const fs = require("fs");
+      const reg = JSON.parse(fs.readFileSync("infra/ports.json", "utf8"));
+      const seen = new Map();
+      const dups = [];
+      for (const s of reg.services || []) {
+        if (seen.has(s.port)) dups.push(`${s.port}: ${seen.get(s.port)} & ${s.name}`);
+        else seen.set(s.port, s.name);
+      }
+      if (dups.length) console.log("  DUPLICATE PORTS: " + dups.join(", "));
+      else console.log(`  OK: ${(reg.services || []).length} unique ports registered.`);
+    ' 2>/dev/null || true
   fi
 else
   # Output structured JSON

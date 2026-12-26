@@ -59,9 +59,19 @@
           <select id="tm-mode" aria-label="Teammate run mode"></select>
         </label>
 
-        <a class="nav-btn" href="/onboarding">🚀 Onboarding</a>
-        <a class="nav-btn" href="/context">🧠 Context</a>
-        <a class="nav-btn" href="/">← Dashboard</a>
+        <a class="nav-btn" href="/agents">🤖 Ask</a>
+        <a class="nav-btn" href="/wiki">📚 Wiki</a>
+        <details style="position:relative; display:inline-block;">
+          <summary class="nav-btn" style="cursor:pointer; list-style:none;">More ▾</summary>
+          <div style="position:absolute; right:0; top:calc(100% + 6px); min-width:175px; background:#0f172a; border:1px solid rgba(255,255,255,0.14); border-radius:10px; padding:6px; display:flex; flex-direction:column; gap:4px; z-index:60; box-shadow:0 12px 28px rgba(0,0,0,0.45);">
+            <a class="nav-btn" href="/">← Dashboard</a>
+            <a class="nav-btn" href="/spec">🧩 Dev Workbench</a>
+            <a class="nav-btn" href="/evals">🧪 Evals Lab</a>
+            <a class="nav-btn" href="/context">🧠 Context</a>
+            <a class="nav-btn" href="/onboarding">🚀 Onboarding</a>
+            <a class="nav-btn" href="/costing">📊 Costing</a>
+          </div>
+        </details>
         <div class="muted cap-note" id="cap-note" style="display:none"></div>
       </div>
     </header>

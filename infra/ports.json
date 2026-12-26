@@ -1,0 +1,74 @@
+{
+  "services": [
+    {
+      "name": "ArunachalaDashboard",
+      "port": 8787,
+      "runtime": "pm2",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:8787/api/auth/status",
+      "note": "Primary operator workstation (team.mytestbed.tech)"
+    },
+    {
+      "name": "DrisyonDashboard",
+      "port": 8788,
+      "runtime": "pm2",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:8788/api/auth/status",
+      "note": "Isolated Drisyon client portal (drisyon.mytestbed.tech)"
+    },
+    {
+      "name": "OpenHandsCanvas",
+      "port": 3000,
+      "runtime": "docker",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:3000/",
+      "note": "Container openhands-canvas (note: unused DishaWeb also configured on :3000)"
+    },
+    {
+      "name": "CanvasGate",
+      "port": 3001,
+      "runtime": "pm2",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:3001/",
+      "note": "Cloudflare Access JWT gate for canvas.mytestbed.tech"
+    },
+    {
+      "name": "c2c-web",
+      "port": 3030,
+      "runtime": "pm2",
+      "bind": "127.0.0.1",
+      "note": "Campus-to-Corporate Next.js production frontend"
+    },
+    {
+      "name": "Meilisearch",
+      "port": 7700,
+      "runtime": "docker",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:7700/health",
+      "note": "CampusGTM search index (search.mytestbed.tech)"
+    },
+    {
+      "name": "FreefallBrain",
+      "port": 8765,
+      "runtime": "host",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:8765/",
+      "note": "Optional WebSocket MCP brain (426 when online)"
+    },
+    {
+      "name": "Ollama",
+      "port": 11434,
+      "runtime": "host",
+      "bind": "127.0.0.1",
+      "health": "http://127.0.0.1:11434/api/tags",
+      "note": "Local Metal GPU inference (gemma4:12b, gemma3:4b, nomic-embed-text)"
+    },
+    {
+      "name": "OpenClaw",
+      "port": 18789,
+      "runtime": "host",
+      "bind": "127.0.0.1",
+      "note": "Local OpenClaw gateway (telemetry probe)"
+    }
+  ]
+}

@@ -60,6 +60,7 @@ function evaluateRun({
   exitCode = 0,
   status = 'done',
   agent = 'claude',
+  traceId = '',
   diffText,
   touchedFiles,
 } = {}) {
@@ -114,6 +115,7 @@ function evaluateRun({
   else if (evalScore < 80 && verdict === 'PASSED') verdict = 'PASSED_WITH_WARNINGS';
 
   return {
+    ...(traceId ? { trace_id: traceId } : {}),
     eval_score: Math.round(evalScore),
     gate_verdict: verdict,
     trajectory_ok: activeFlags.every((f) => f.severity !== 'high' && f.severity !== 'medium'),
@@ -133,7 +135,7 @@ function evaluateRun({
 }
 
 function parseCliArgs(argv) {
-  const opts = { logFile: '', worktree: '', baseBranch: 'main', exitCode: 0, status: 'done', agent: 'claude', outFile: '' };
+  const opts = { logFile: '', worktree: '', baseBranch: 'main', exitCode: 0, status: 'done', agent: 'claude', traceId: '', outFile: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--log') opts.logFile = argv[++i] || '';
@@ -142,6 +144,7 @@ function parseCliArgs(argv) {
     else if (a === '--exit') opts.exitCode = Number(argv[++i]) || 0;
     else if (a === '--status') opts.status = argv[++i] || 'done';
     else if (a === '--agent') opts.agent = argv[++i] || 'claude';
+    else if (a === '--trace-id') opts.traceId = argv[++i] || '';
     else if (a === '--out') opts.outFile = argv[++i] || '';
   }
   return opts;

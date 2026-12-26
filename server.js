@@ -1054,6 +1054,7 @@ async function startDispatch(payload, ctx = {}) {
       task,
       readOnly,
       specialist,
+      traceId: payload.traceId ? String(payload.traceId).slice(0, 120) : null,
       level,
       reviewBase,
       ...(followUp ? { resumeSession: followUp.session, parentRun: followUp.parent } : {}),
@@ -1339,6 +1340,7 @@ function spawnAgentDispatch({
   issueRepo = null,
   issueNumber = null,
   taskId = null,
+  traceId = null,
 }) {
   // Every way to start an agent passes here: apply the teammate mode
   // (teammate-mode.js) to anyone who is not an admin.
@@ -1446,6 +1448,7 @@ function spawnAgentDispatch({
       // Who asked and on which portal: recorded on the run's start line.
       dispatchEnv.AGENT_BY = identity.runAuthor(by);
       dispatchEnv.AGENT_PORTAL = PORTAL;
+      dispatchEnv.AGENT_TRACE_ID = traceId || effectiveRunId;
       // Agents never get messaging-bot credentials: with DISCORD_BOT_TOKEN in
       // the env, every Hermes run started a Discord gateway (and a fresh
       // read-only home failed with "Gateway draining: not_ready").
@@ -1606,6 +1609,51 @@ function detectActionableTask(message, agentKey) {
   return { actionable: false };
 }
 
+const handleInvoicingRoutes = require('./routes/invoicing-routes').createInvoicingRoutes({
+  DASHBOARD_DIR,
+  RUNS_FILE,
+  AI_CALLS_FILE,
+  resolveTasksFile,
+  getInvoicingSummary,
+  SOW_TEMPLATES,
+  generateMilestoneSOW,
+  estimateOnboardingMargin,
+  readJsonBody,
+  sendJson,
+});
+
+const handleDevRoutes = require('./routes/dev-routes').createDevRoutes({
+  DASHBOARD_DIR,
+  RUNS_FILE,
+  AI_CALLS_FILE,
+  OLLAMA_HOST,
+  OLLAMA_PORT,
+  PERSONA_MODEL,
+  rebac,
+  getReqUserNode,
+  readJsonBody,
+  sendJson,
+  recordAiCall,
+  resolveRepoPath,
+  dispatchMemories,
+  readRuns,
+  readCalls,
+  resolveTasksFile,
+  searchMemory,
+  memory,
+});
+
+const handleMemoryRoutes = require('./routes/memory-routes').createMemoryRoutes({
+  memory,
+  rebac,
+  teamStore,
+  searchMemory,
+  getReqUserNode,
+  isAdmin,
+  readJsonBody,
+  sendJson,
+});
+
 function handleRequest(req, res) {
   // OpenHands (Agent Canvas) is not proxied: its UI serves from "/" with
   // absolute /assets and /api paths, so it cannot live under /canvas/. It runs
@@ -1696,39 +1744,7 @@ function handleRequest(req, res) {
   if (req.url.startsWith('/api/costs')) {
     return handleCosts(req, res);
   }
-  if (req.url.startsWith('/api/invoicing/summary')) {
-    const url = new URL(req.url, 'http://localhost');
-    const clientKey = url.searchParams.get('client') || 'telangana-live';
-    const summary = getInvoicingSummary({
-      baseDir: DASHBOARD_DIR,
-      tasksFile: resolveTasksFile(DASHBOARD_DIR),
-      runsFile: RUNS_FILE,
-      callsFile: AI_CALLS_FILE,
-      clientKey,
-    });
-    return sendJson(res, 200, summary);
-  }
-  if (req.url.startsWith('/api/invoicing/templates') && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, templates: SOW_TEMPLATES });
-  }
-  if (req.url.startsWith('/api/invoicing/sow') && req.method === 'POST') {
-    readJsonBody(req, 16 * 1024)
-      .then((b) => {
-        const sow = generateMilestoneSOW(b);
-        return sendJson(res, 200, { ok: true, sow });
-      })
-      .catch((err) => sendJson(res, 400, { ok: false, error: err.message }));
-    return;
-  }
-  if (req.url.startsWith('/api/invoicing/margin') && req.method === 'POST') {
-    readJsonBody(req, 16 * 1024)
-      .then((b) => {
-        const margin = estimateOnboardingMargin(b);
-        return sendJson(res, 200, { ok: true, margin });
-      })
-      .catch((err) => sendJson(res, 400, { ok: false, error: err.message }));
-    return;
-  }
+  if (handleInvoicingRoutes(req, res)) return;
   if (req.url.startsWith('/api/config')) {
     return sendJson(res, 200, {
       operatorName: OPERATOR_NAME,
@@ -1990,263 +2006,7 @@ function handleRequest(req, res) {
       .catch((err) => sendJson(res, 400, { ok: false, error: `bad request: ${err.message}` }));
     return;
   }
-  if (req.url.split('?')[0].startsWith('/api/dev/') && req.method === 'POST') {
-    const devRoute = req.url.split('?')[0];
-    const actor = getReqUserNode(req);
-    const authVerdict = rebac.canAccess(actor, 'chat:interact', 'resource:ollama_cluster');
-    if (!authVerdict.authorized) {
-      return sendJson(res, 403, {
-        ok: false,
-        error: 'ReBAC authorization denied: chat:interact required',
-        path: authVerdict.path,
-      });
-    }
-    const ledgerRecord = (call) => recordAiCall(AI_CALLS_FILE, call);
-    readJsonBody(req, 128 * 1024)
-      .then(async (b) => {
-        if (devRoute === '/api/dev/spec') {
-          const prompt = String(b.prompt || '').trim();
-          if (!prompt) return sendJson(res, 400, { ok: false, error: 'prompt is required' });
-          const repo = String(b.repo || '').trim();
-          const context = String(b.context || '').trim();
-          const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
-          const repoFiles = repoPath
-            ? require('./lib/langchain/repo-grounding').listRepoFiles(repoPath, { maxFiles: 500 })
-            : [];
-          const memories = repo ? await dispatchMemories(repo, prompt).catch(() => []) : [];
-          const result = await require('./lib/langchain/task-spec').generateTaskSpec({
-            prompt,
-            repo,
-            context,
-            memories,
-            repoFiles,
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            model: PERSONA_MODEL,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, memoryCount: memories.length, ...result });
-        }
-        if (devRoute === '/api/dev/spec/split') {
-          if (!b.spec) return sendJson(res, 400, { ok: false, error: 'spec is required' });
-          const result = await require('./lib/langchain/spec-splitter').splitSpecIntoSubtasks({
-            spec: b.spec,
-            repo: String(b.repo || '').trim(),
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            model: PERSONA_MODEL,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/review') {
-          const diff = String(b.diff || '');
-          if (!diff.trim()) return sendJson(res, 400, { ok: false, error: 'diff is required' });
-          const result = await require('./lib/langchain/pr-review').reviewDiff({
-            diff,
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/analyze-log') {
-          const log = String(b.log || '');
-          if (!log.trim()) return sendJson(res, 400, { ok: false, error: 'log is required' });
-          const result = await require('./lib/langchain/log-analyzer').analyzeRunLog({
-            log,
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            model: PERSONA_MODEL,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/antidote') {
-          const incident = String(b.incident || '').trim();
-          if (!incident) return sendJson(res, 400, { ok: false, error: 'incident is required' });
-          const result = await require('./lib/langchain/antidote-chain').synthesizeAntidote({
-            incident,
-            repo: String(b.repo || '').trim(),
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            model: PERSONA_MODEL,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/digest') {
-          const runs = (readRuns(RUNS_FILE, 50).runs || []).slice(0, 20);
-          const calls = readCalls(AI_CALLS_FILE).slice(-100);
-          const snapshot =
-            b.snapshot && typeof b.snapshot === 'object'
-              ? b.snapshot
-              : {
-                  runs: runs.map((r) => ({ id: r.id, status: r.status, title: r.title || r.task })),
-                  recentAiCalls: calls.length,
-                };
-          const result = await require('./lib/langchain/ops-digest').generateOpsDigest({
-            snapshot,
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            model: PERSONA_MODEL,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/ask') {
-          const question = String(b.question || '').trim();
-          if (!question) return sendJson(res, 400, { ok: false, error: 'question is required' });
-          const repo = String(b.repo || '').trim();
-          const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
-          const grounding = require('./lib/langchain/repo-grounding');
-          const result = await require('./lib/langchain/ops-agent').askOpsAgent({
-            question,
-            handlers: {
-              getRuns: async ({ status, limit }) => {
-                const list = readRuns(RUNS_FILE, 100).runs || [];
-                return (status ? list.filter((r) => r.status === status) : list).slice(0, limit);
-              },
-              getTasks: async ({ limit }) => {
-                const tFile = resolveTasksFile(DASHBOARD_DIR);
-                const parsed = fs.existsSync(tFile) ? fs.readFileSync(tFile, 'utf8') : '';
-                return parsed
-                  .split(/\r?\n/)
-                  .filter((l) => /^\| TASK-/.test(l))
-                  .slice(0, limit)
-                  .map((l) => ({ line: l }));
-              },
-              getCosts: async () => {
-                const calls = readCalls(AI_CALLS_FILE);
-                return { totalCalls: calls.length, recent: calls.slice(-5) };
-              },
-              searchMemories: async (q) =>
-                (await searchMemory(memory.episodicMemory, q, { projectId: repo || null, topK: 5 }))
-                  .results,
-              listFiles: async (q) => {
-                const all = repoPath ? grounding.listRepoFiles(repoPath, { maxFiles: 250 }) : [];
-                return grounding.findRelevantFiles(all, q, 20);
-              },
-            },
-            host: OLLAMA_HOST,
-            port: OLLAMA_PORT,
-            record: ledgerRecord,
-          });
-          return sendJson(res, 200, { ok: true, ...result });
-        }
-        if (devRoute === '/api/dev/loop') {
-          const { useLangGraph } = require('./lib/langchain/models');
-          if (!useLangGraph()) {
-            return sendJson(res, 200, {
-              ok: true,
-              source: 'fallback',
-              fallbackReason: 'USE_LANGGRAPH is not enabled',
-              status: 'disabled',
-            });
-          }
-          const { createDevLoopGraph, DEFAULT_MIN_EVAL_SCORE } = require('./lib/langgraph/dev-loop-graph');
-          const { createSqliteCheckpointer } = require('./lib/langgraph/sqlite-checkpointer');
-          const { Command } = require('@langchain/langgraph');
-          const { evaluateRun } = require('./orchestration/eval-gate');
-          const threadId = String(b.threadId || `dev-loop-${Date.now()}`).trim();
-          const dbFile = path.join(DASHBOARD_DIR, 'logs', 'langgraph-dev-loop.db');
-          let checkpointer;
-          try {
-            fs.mkdirSync(path.dirname(dbFile), { recursive: true });
-            checkpointer = createSqliteCheckpointer(dbFile);
-          } catch (_) {
-            checkpointer = null;
-          }
-          const minEvalScore = Number.isFinite(Number(b.minEvalScore))
-            ? Number(b.minEvalScore)
-            : DEFAULT_MIN_EVAL_SCORE;
-          const graph = createDevLoopGraph({
-            checkpointer,
-            minEvalScore,
-            requireApproval: b.requireApproval !== false,
-            generateSpec: async ({ task, repo }) => {
-              const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
-              const repoFiles = repoPath
-                ? require('./lib/langchain/repo-grounding').listRepoFiles(repoPath, { maxFiles: 500 })
-                : [];
-              const resSpec = await require('./lib/langchain/task-spec').generateTaskSpec({
-                prompt: task,
-                repo,
-                repoFiles,
-                host: OLLAMA_HOST,
-                port: OLLAMA_PORT,
-                model: PERSONA_MODEL,
-                record: ledgerRecord,
-              });
-              return resSpec.spec || { title: task.slice(0, 80), repo };
-            },
-            dispatchRun: async ({ task, repo, attempt, retryFeedback }) => ({
-              ok: true,
-              dryRun: true,
-              runId: `${threadId}-a${attempt}`,
-              repo,
-              task,
-              retryFeedback: retryFeedback || '',
-              diff: String(b.diff || ''),
-            }),
-            auditRun: async ({ diff }) => {
-              const ev = evaluateRun({
-                logText: String(b.log || ''),
-                diffText: diff,
-                touchedFiles: Array.isArray(b.touchedFiles) ? b.touchedFiles : [],
-                exitCode: Number.isFinite(Number(b.exitCode)) ? Number(b.exitCode) : 0,
-                status: 'done',
-              });
-              return { ...ev, passed: ev.eval_score >= minEvalScore && ev.gate_verdict !== 'REJECTED' };
-            },
-          });
-          const config = { configurable: { thread_id: threadId } };
-          let state;
-          if (typeof b.approved === 'boolean') {
-            if (!checkpointer) {
-              return sendJson(res, 400, {
-                ok: false,
-                error: 'Cannot resume dev loop without persistent checkpointer',
-              });
-            }
-            state = await graph.invoke(
-              new Command({ resume: { approved: b.approved, note: String(b.note || '') } }),
-              config
-            );
-          } else {
-            const task = String(b.task || '').trim();
-            if (!task) return sendJson(res, 400, { ok: false, error: 'task is required' });
-            state = await graph.invoke(
-              {
-                task,
-                repo: String(b.repo || '').trim(),
-                confirmed: Boolean(b.confirmed),
-                maxRetries: Number.isFinite(Number(b.maxRetries)) ? Math.max(1, Math.min(3, Number(b.maxRetries))) : 2,
-                minEvalScore,
-              },
-              config
-            );
-          }
-          return sendJson(res, 200, {
-            ok: true,
-            source: 'langgraph',
-            threadId,
-            interrupted: Boolean(state.__interrupt__),
-            interrupt: state.__interrupt__ || null,
-            status: state.status,
-            prAllowed: Boolean(state.prAllowed),
-            attempt: state.attempt || 0,
-            spec: state.spec || null,
-            auditResult: state.auditResult || null,
-            retryFeedback: state.retryFeedback || '',
-            error: state.error || null,
-          });
-        }
-        return sendJson(res, 404, { ok: false, error: 'unknown /api/dev route' });
-      })
-      .catch((err) => sendJson(res, 400, { ok: false, error: `bad request: ${err.message}` }));
-    return;
-  }
+  if (handleDevRoutes(req, res)) return;
   if (req.url === '/api/agents/precompact/save' && req.method === 'POST') {
     const refused = promptWriteRefusal({ admin: isAdmin(req), headers: req.headers });
     if (refused) return sendJson(res, refused.status, { ok: false, error: refused.error });
@@ -3066,166 +2826,7 @@ function handleRequest(req, res) {
     return sendJson(res, 200, openclawCache);
   }
   // ── Drisyon Brain & Multi-Tenant Memory API ──
-  if (req.url.startsWith('/api/memory/clusters') && req.method === 'GET') {
-    const parsedUrl = new URL(req.url, 'http://localhost:8787');
-    const tenant = parsedUrl.searchParams.get('tenant') || null;
-    const clusters = memory.getClusters(tenant);
-    return sendJson(res, 200, { ok: true, count: clusters.length, clusters });
-  }
-  if (req.url.startsWith('/api/memory/cluster-search') && req.method === 'POST') {
-    readJsonBody(req, 16 * 1024)
-      .then((b) => {
-        const query = String(b.query || '').trim();
-        const tenantId = b.tenantId || 'tenant:drisyon_core';
-        const topK = Number(b.topK) || 5;
-        const resSearch = memory.clusterSearch(query, { tenantId, topK });
-        return sendJson(res, 200, { ok: true, ...resSearch });
-      })
-      .catch((err) => sendJson(res, 400, { ok: false, error: err.message }));
-    return;
-  }
-  if (req.url.startsWith('/api/memory/invariants')) {
-    return sendJson(res, 200, { ok: true, invariants: memory.proceduralInvariants });
-  }
-  if (req.url.startsWith('/api/memory/search')) {
-    const actor = getReqUserNode(req);
-    const authVerdict = rebac.canAccess(actor, 'memory:read', 'resource:memory_engine');
-    if (!authVerdict.authorized) {
-      return sendJson(res, 403, {
-        ok: false,
-        error: 'ReBAC authorization denied: memory:read required',
-        path: authVerdict.path,
-      });
-    }
-    const parsedUrl = new URL(req.url, 'http://localhost:8787');
-    const query = parsedUrl.searchParams.get('q') || '';
-    const options = {
-      tenantId: parsedUrl.searchParams.get('tenant') || 'tenant:drisyon_core',
-      projectId: parsedUrl.searchParams.get('project') || null,
-      category: parsedUrl.searchParams.get('category') || null,
-      topK: Number(parsedUrl.searchParams.get('topK')) || 10,
-    };
-    const wantTeam = teamStore && parsedUrl.searchParams.get('scope') === 'team';
-    // ?scope=team: every teammate's memory (local if the team store fails).
-    const source = wantTeam
-      ? teamStore
-          .teamMemories()
-          .then((entries) => ({ source: 'team', entries }))
-          .catch((err) => ({
-            source: 'local',
-            entries: memory.episodicMemory,
-            note: `team memory unavailable: ${err.message}`,
-          }))
-      : Promise.resolve({ source: 'local', entries: memory.episodicMemory });
-    source
-      .then(({ source: from, entries, note }) =>
-        searchMemory(entries, query, options).then((out) =>
-          sendJson(res, 200, {
-            ok: true,
-            source: from,
-            ranker: out.ranker,
-            count: out.results.length,
-            memories: out.results,
-            ...(note || out.note ? { note: [note, out.note].filter(Boolean).join('; ') } : {}),
-          })
-        )
-      )
-      .catch((err) => sendJson(res, 500, { ok: false, error: err.message }));
-    return;
-  }
-  if (req.url.startsWith('/api/memory/store') && req.method === 'POST') {
-    const actor = getReqUserNode(req);
-    const authVerdict = rebac.canAccess(actor, 'memory:store', 'resource:memory_engine');
-    if (!authVerdict.authorized) {
-      return sendJson(res, 403, {
-        ok: false,
-        error: 'ReBAC authorization denied: memory:store required',
-        path: authVerdict.path,
-      });
-    }
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', async () => {
-      try {
-        const payload = JSON.parse(body || '{}');
-        // Hub & Spoke topology scoping
-        if (payload.scope === 'hub') {
-          payload.projectId = 'global';
-          payload.tenantId = 'global';
-          payload.tags = Array.from(new Set([...(payload.tags || []), 'hub', 'topology:hub']));
-          payload.metadata = { ...(payload.metadata || {}), scope: 'hub', topology: 'hub' };
-        } else {
-          payload.tags = Array.from(new Set([...(payload.tags || []), 'spoke', 'topology:spoke']));
-          payload.metadata = { ...(payload.metadata || {}), scope: 'spoke', topology: 'spoke' };
-        }
-        const stored = memory.storeMemory(payload);
-        sendJson(res, 200, { ok: true, memory: stored });
-      } catch (e) {
-        sendJson(res, 400, { ok: false, error: e.message });
-      }
-    });
-    return;
-  }
-  if (req.url.startsWith('/api/memory/promote') && req.method === 'POST') {
-    const actor = getReqUserNode(req);
-    const authVerdict = rebac.canAccess(actor, 'memory:store', 'resource:memory_engine');
-    if (!authVerdict.authorized) {
-      return sendJson(res, 403, {
-        ok: false,
-        error: 'ReBAC authorization denied: memory:store required',
-        path: authVerdict.path,
-      });
-    }
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', async () => {
-      try {
-        const payload = JSON.parse(body || '{}');
-        const memoryId = payload.id;
-        const entry = memory.episodicMemory.find((m) => m.id === memoryId);
-        if (!entry) {
-          return sendJson(res, 404, { ok: false, error: 'Memory entry not found' });
-        }
-        // Promote spoke memory to global main hub
-        const cleanTitle = (entry.title || 'Knowledge').replace(/^\[Hub\]\s*/i, '');
-        const promoted = memory.storeMemory({
-          tenantId: 'global',
-          projectId: 'global',
-          category: entry.category || 'context',
-          title: `[Hub] ${cleanTitle}`,
-          content: entry.content,
-          tags: Array.from(
-            new Set([
-              ...(entry.tags || []).filter((t) => t !== 'spoke' && t !== 'topology:spoke'),
-              'hub',
-              'topology:hub',
-              'promoted_to_hub',
-            ])
-          ),
-          metadata: {
-            ...(entry.metadata || {}),
-            promotedFromId: entry.id,
-            promotedBy: actor,
-            promotedAt: new Date().toISOString(),
-            scope: 'hub',
-            topology: 'hub',
-          },
-        });
-        sendJson(res, 200, {
-          ok: true,
-          message: 'Spoke memory promoted to Main Central Hub',
-          memory: promoted,
-        });
-      } catch (e) {
-        sendJson(res, 400, { ok: false, error: e.message });
-      }
-    });
-    return;
-  }
+  if (handleMemoryRoutes(req, res)) return;
   if (req.url.startsWith('/api/team/dispatch') && req.method === 'POST') {
     const actor = getReqUserNode(req);
     const authVerdict = rebac.canAccess(actor, 'dispatch:run', 'resource:agent_runner');

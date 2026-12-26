@@ -43,6 +43,48 @@
       background: rgba(0, 176, 255, 0.18);
       border-color: var(--status-blue);
     }
+    .nav-more {
+      position: relative;
+      display: inline-block;
+    }
+    .nav-more summary {
+      list-style: none;
+      cursor: pointer;
+      color: var(--color-text-muted);
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      user-select: none;
+    }
+    .nav-more summary::-webkit-details-marker { display: none; }
+    .nav-more[open] summary, .nav-more summary:hover {
+      color: #fff;
+      border-color: var(--status-blue);
+    }
+    .nav-more-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 190px;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 60;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .nav-more-menu a {
+      background: transparent;
+      border: none;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 6px;
+    }
     .filter-pills {
       display: flex;
       gap: 8px;
@@ -174,6 +216,293 @@
       border-radius: 10px;
       padding: 16px;
     }
+
+    /* Archify-style Interactive Architecture Atlas */
+    .arch-shell {
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(11, 16, 28, 0.96) 0%, rgba(7, 10, 18, 0.98) 100%);
+      overflow: hidden;
+      margin-top: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .arch-shell.arch-light {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+      border-color: rgba(15, 23, 42, 0.16);
+      color: #0f172a;
+    }
+    .arch-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .arch-shell.arch-light .arch-toolbar {
+      background: rgba(255, 255, 255, 0.85);
+      border-bottom-color: rgba(15, 23, 42, 0.1);
+    }
+    .arch-tabs, .arch-actions, .arch-traces {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .arch-btn {
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .arch-btn:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .arch-btn.active {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+    .arch-shell.arch-light .arch-btn {
+      border-color: rgba(15, 23, 42, 0.16);
+      background: #fff;
+      color: #334155;
+    }
+    .arch-shell.arch-light .arch-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #fff;
+    }
+    .arch-tracebar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(2, 6, 23, 0.45);
+      font-size: 0.74rem;
+      color: #94a3b8;
+    }
+    .arch-shell.arch-light .arch-tracebar {
+      background: rgba(226, 232, 240, 0.55);
+      border-bottom-color: rgba(15, 23, 42, 0.08);
+      color: #475569;
+    }
+    .arch-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 290px;
+      min-height: 460px;
+    }
+    @media (max-width: 980px) {
+      .arch-body { grid-template-columns: 1fr; }
+      .arch-inspector { border-left: none !important; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    }
+    .arch-canvas-wrap {
+      position: relative;
+      overflow-x: auto;
+      padding: 14px;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .arch-shell.arch-light .arch-canvas-wrap {
+      background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px);
+    }
+    .arch-svg {
+      display: block;
+      width: 100%;
+      min-width: 760px;
+      height: auto;
+    }
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .arch-node rect.node-box {
+      transition: stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+    }
+    .arch-node:hover rect.node-box {
+      stroke-width: 2.2;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
+    }
+    .arch-node.is-selected rect.node-box {
+      stroke-width: 2.6;
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.55));
+    }
+    .arch-node.is-dimmed {
+      opacity: 0.22;
+    }
+    .arch-edge {
+      fill: none;
+      stroke-width: 1.8;
+      transition: opacity 0.22s ease, stroke-width 0.22s ease;
+    }
+    .arch-edge.is-dimmed {
+      opacity: 0.12;
+    }
+    .arch-edge.is-active {
+      stroke-width: 2.8;
+      stroke-dasharray: 8 6;
+      animation: archFlow 1.1s linear infinite;
+    }
+    @keyframes archFlow {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arch-edge.is-active { animation: none; stroke-dasharray: none; }
+    }
+    .arch-edge-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .arch-edge-label.is-dimmed { opacity: 0.12; }
+    .arch-inspector {
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 18px 16px;
+      background: rgba(15, 23, 42, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .arch-shell.arch-light .arch-inspector {
+      background: rgba(255, 255, 255, 0.72);
+      border-left-color: rgba(15, 23, 42, 0.1);
+    }
+    .arch-inspector h4 {
+      font-size: 0.98rem;
+      margin: 0;
+      color: #f8fafc;
+    }
+    .arch-shell.arch-light .arch-inspector h4 { color: #0f172a; }
+    .arch-inspector p {
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin: 0;
+    }
+    .arch-shell.arch-light .arch-inspector p { color: #334155; }
+    .arch-meta-row {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #93c5fd;
+      word-break: break-word;
+    }
+    .arch-shell.arch-light .arch-meta-row {
+      background: #f1f5f9;
+      border-color: rgba(15, 23, 42, 0.1);
+      color: #0369a1;
+    }
+    .arch-pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .arch-mini-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+      cursor: pointer;
+    }
+    .arch-shell.arch-light .arch-mini-pill {
+      color: #0369a1;
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+    }
+    .arch-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 8px 16px;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(2, 6, 23, 0.45);
+    }
+    .arch-shell.arch-light .arch-legend {
+      background: rgba(255, 255, 255, 0.8);
+      border-top-color: rgba(15, 23, 42, 0.08);
+      color: #475569;
+    }
+    .arch-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    /* Interactive Harness Grid */
+    .harness-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .harness-tile {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 14px;
+      background: rgba(10, 15, 26, 0.75);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .harness-tile:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-1px);
+    }
+    .harness-tile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .harness-bar {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .harness-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+    .harness-files {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: #93c5fd;
+      line-height: 1.45;
+    }
+    .harness-note {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -190,12 +519,23 @@
         </p>
       </div>
       <div class="wiki-nav-links">
-        <a href="/invoicing">💼 Client Portal &amp; Invoicing</a>
-        <a href="/costing">📊 Costing &amp; Unit Economics</a>
-        <a href="/architecture">🏗️ Architecture</a>
-        <a href="/cockpit">🖥️ Cockpit</a>
-        <a href="/">← Operations Dashboard</a>
-        <a href="/team">👥 Team Org Chart</a>
+        <a href="/agents">🤖 Ask</a>
+        <a href="/agents/ops">🛠️ Ops</a>
+        <a href="/wiki" style="border-color:var(--status-blue); color:#fff;">📚 Wiki</a>
+        <details class="nav-more">
+          <summary>More ▾</summary>
+          <div class="nav-more-menu">
+            <a href="/">← Operations Dashboard</a>
+            <a href="/spec">🧩 Dev Workbench (/spec)</a>
+            <a href="/evals">🧪 Evals Lab</a>
+            <a href="/context">🧠 Context &amp; Memory</a>
+            <a href="/team">👥 Team Org Chart</a>
+            <a href="/costing">📊 Costing &amp; Economics</a>
+            <a href="/invoicing">💼 Client Portal &amp; Invoicing</a>
+            <a href="/cockpit">🖥️ Cockpit</a>
+            <a href="/architecture">🏗️ Legacy Architecture</a>
+          </div>
+        </details>
         <a href="/logout" style="color: #fca5a5; background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3);">Sign Out</a>
       </div>
     </header>
@@ -220,19 +560,64 @@
 
     <!-- Navigation Pills -->
     <div class="filter-pills">
-      <button class="filter-pill active" onclick="filterSection('all')">🌟 All Topics</button>
-      <button class="filter-pill" onclick="filterSection('restructure')">🏛️ Strategic Operating Model</button>
-      <button class="filter-pill" onclick="filterSection('portals')">🔑 Portals & Access</button>
-      <button class="filter-pill" onclick="filterSection('agents')">🧭 Agents & Delegation</button>
-      <button class="filter-pill" onclick="filterSection('dataflow')">🔀 Data Flow Map</button>
-      <button class="filter-pill" onclick="filterSection('harness')">🛡️ Harness Coverage</button>
-      <button class="filter-pill" onclick="filterSection('usage')">💬 Team Chat &amp; Monitoring</button>
-      <button class="filter-pill" onclick="filterSection('business')">💼 Business & Unit Economics</button>
-      <button class="filter-pill" onclick="filterSection('memory')">🧠 4-Tier Memory & Context</button>
-      <button class="filter-pill" onclick="filterSection('aidev')">💻 AI Developers Playbook</button>
-      <button class="filter-pill" onclick="filterSection('devops')">🛠️ DevOps & Runtime</button>
-      <button class="filter-pill" onclick="filterSection('tips')">💡 Pro Tips & Invariants</button>
+      <button class="filter-pill active" onclick="filterSection('all', this)">🌟 All Topics</button>
+      <button class="filter-pill" onclick="filterSection('atlas', this)">🗺️ Interactive Visuals</button>
+      <button class="filter-pill" onclick="filterSection('restructure', this)">🏛️ Strategic Operating Model</button>
+      <button class="filter-pill" onclick="filterSection('portals', this)">🔑 Portals & Access</button>
+      <button class="filter-pill" onclick="filterSection('agents', this)">🧭 Agents & Delegation</button>
+      <button class="filter-pill" onclick="filterSection('dataflow', this)">🔀 Data Flow Map</button>
+      <button class="filter-pill" onclick="filterSection('harness', this)">🛡️ Harness Coverage</button>
+      <button class="filter-pill" onclick="filterSection('usage', this)">💬 Team Chat &amp; Monitoring</button>
+      <button class="filter-pill" onclick="filterSection('business', this)">💼 Business & Unit Economics</button>
+      <button class="filter-pill" onclick="filterSection('memory', this)">🧠 4-Tier Memory & Context</button>
+      <button class="filter-pill" onclick="filterSection('aidev', this)">💻 AI Developers Playbook</button>
+      <button class="filter-pill" onclick="filterSection('devops', this)">🛠️ DevOps & Runtime</button>
+      <button class="filter-pill" onclick="filterSection('tips', this)">💡 Pro Tips & Invariants</button>
     </div>
+
+    <!-- Section: Archify-Style Interactive Architecture Atlas -->
+    <section class="wiki-card section-topic" id="sec-atlas">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px;">
+        <h2 style="margin-bottom:4px;"><span>🗺️</span> Interactive Architecture Atlas</h2>
+        <span class="badge badge-blue">Self-contained SVG · Path Trace · Exportable</span>
+      </div>
+      <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-bottom: 6px;">
+        Interactive visual explorer inspired by <code>archify.si</code> — click any node to isolate its upstream/downstream path and inspect real repository files, ports, and feature flags (updated through commit <code>05ecf03</code>).
+      </p>
+
+      <div class="arch-shell" id="arch-shell">
+        <div class="arch-toolbar">
+          <div class="arch-tabs" role="tablist" aria-label="Architecture diagram views">
+            <button class="arch-btn active" data-arch-view="architecture" type="button">System Architecture</button>
+            <button class="arch-btn" data-arch-view="dataflow" type="button">Request Flow</button>
+            <button class="arch-btn" data-arch-view="langgraph" type="button">LangGraph HITL &amp; Eval Loop</button>
+            <button class="arch-btn" data-arch-view="harness" type="button">Harness 8-Pillar Map</button>
+          </div>
+          <div class="arch-actions">
+            <button class="arch-btn" id="arch-reset-btn" type="button">Reset Selection</button>
+            <button class="arch-btn" id="arch-theme-btn" type="button">Light Canvas</button>
+            <button class="arch-btn" id="arch-export-btn" type="button">Export SVG</button>
+          </div>
+        </div>
+        <div class="arch-tracebar">
+          <span>Trace path:</span>
+          <div class="arch-traces" id="arch-traces"></div>
+        </div>
+        <div class="arch-body">
+          <div class="arch-canvas-wrap">
+            <svg id="arch-svg" class="arch-svg" viewBox="0 0 920 460" role="img" aria-label="Interactive system architecture diagram"></svg>
+          </div>
+          <aside class="arch-inspector" id="arch-inspector" aria-live="polite"></aside>
+        </div>
+        <div class="arch-legend">
+          <span><i class="arch-dot" style="background:#38bdf8;"></i>Ingress / Portal</span>
+          <span><i class="arch-dot" style="background:#a78bfa;"></i>Orchestration / LangGraph</span>
+          <span><i class="arch-dot" style="background:#34d399;"></i>Execution / Sandbox</span>
+          <span><i class="arch-dot" style="background:#fbbf24;"></i>Local Models / Data</span>
+          <span><i class="arch-dot" style="background:#f87171;"></i>Safety / Eval Gate</span>
+        </div>
+      </div>
+    </section>
 
     <!-- Section: Strategic Operating Model & Decision Rights Governance -->
     <section class="wiki-card section-topic" id="sec-restructure">
@@ -627,88 +1012,35 @@
 
       <div class="grid-2">
         <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">1. The Path (Query -> Agent -> Run -> Dashboard)</h3>
-          <pre style="white-space:pre; overflow-x:auto; background:rgba(10,15,26,0.9); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:0.78rem; line-height:1.35; color:#a5d6a7;">
-================= USER QUERY  -&gt;  AGENT  -&gt;  RUN  -&gt;  DASHBOARD =================
-
- [USER]  submits a task
-  carries: prompt-file (task) | AGENT_BY = who asked | AGENT_PORTAL = team|drisyon
-           AGENT_LEVEL = review|edit | agent = auto|claude|codex|agy|hermes
-        |
-        v
- +----------------------------------------------------------------+
- |  ENTRY   (a) Dashboard &quot;Agent Runs&quot; tab   (b) CLI on the box    |
- |     team.mytestbed.tech:8787     bash agent-dispatch.sh ...     |
- |     drisyon.mytestbed.tech:8788                                    |
- +----------------------------------------------------------------+
-        |  public path
-        v
- +----------------------------------------------------------------+
- |  GATEWAY                                                        |
- |  team.mytestbed.tech  -&gt; Cloudflare Access SSO -&gt; :8787         |
- |  drisyon.mytestbed.tech -&gt; /login (no CF Access yet, P0.2)      |
- |  local: 127.0.0.1:8787 / :8788 (bypasses the gate)             |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  DASHBOARD  (server.js, one proc per portal, PORT=8787/8788)   |
- |  read runs:  scopedReader(readAllRuns, PORTAL)  [portal-scope]  |
- |  on submit:  spawn agent-dispatch.sh L1448 / execFile L1790      |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  ORCHESTRATOR  (orchestration/agent-dispatch.sh)               |
- |  1  write START -&gt; runs.jsonl {id, agent, by, portal, task}    |
- |  2  git worktree add  &lt;repo&gt;--&lt;branch&gt;      (isolation)         |
- |  3  run_timeout &lt;limit&gt; &lt;agent&gt;            (time-boxed)         |
- |  4  non-zero exit -&gt; fallback chain (below)                     |
- |  5  write END   -&gt; runs.jsonl {status, exit_code, duration_s}  |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  AGENT ROUTING  (case ~L218)                                    |
- |  codex   -&gt; run_codex  -&gt; lean CODEX_HOME -&gt; Ollama qwen3.8:27b |
- |  agy     -&gt; run_agy -&gt; opencode  --fail--&gt; agy_fallback-&gt;hermes |
- |  claude  -&gt; run_claude (frontier) --fail--&gt; claude_fallback-&gt;hm |
- |  mantis / openhands(:3000) / hermes / noop / auto               |
- |  side: approval-mcp.js (claude approvals) | agent-handoff.js    |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  MODELS  (all local, this Mac Studio)                           |
- |  Ollama 127.0.0.1:11434 : qwen3.8:27b | gemma3:4b | qwen2.5    |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  STORE  runs.jsonl (shared) | *.&lt;portal&gt;.json | &lt;run-id&gt;.log    |
- +----------------------------------------------------------------+
-        |
-        v
- +----------------------------------------------------------------+
- |  READ-BACK  scopedReader filters by PORTAL:                     |
- |  team sees team only | drisyon sees drisyon only  (isolated)   |
- +----------------------------------------------------------------+
-          </pre>
+          <h3 style="color: #38bdf8; margin-top: 0;">1. Interactive Request Flow</h3>
+          <p style="font-size:0.82rem; color: var(--color-text-muted); margin-bottom:10px;">
+            The static ASCII map has been upgraded to the interactive <strong>Request Flow</strong> view inside the Architecture Atlas above — click below to open it and trace individual execution paths:
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <button class="arch-btn active" type="button" onclick="jumpToArchView('dataflow', 'all')">Open Request Flow</button>
+            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'issue_pr')">Trace: Issue &rarr; PR</button>
+            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'blocked')">Trace: Unsafe Blocked</button>
+            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'eval_retry')">Trace: Eval Gate Retry</button>
+            <button class="arch-btn" type="button" onclick="jumpToArchView('langgraph', 'all')">Open LangGraph HITL</button>
+          </div>
+          <div class="tip-box" style="margin:10px 0 0;">
+            <strong>Updated 2026-12-26 (<code>05ecf03</code>):</strong>
+            <code>issue-triage-graph.js</code> short-circuits unsafe issues before LLM nodes (<code>USE_LANGGRAPH=true</code>), <code>issue-poller.js</code> holds PR pushes below <code>POLLER_MIN_EVAL_SCORE=60</code>, and <code>POST /api/dev/loop</code> exposes the checkpointed HITL dev loop.
+          </div>
         </div>
         <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">2. Agent Routing & Fallback Chain</h3>
+          <h3 style="color: #34d399; margin-top: 0;">2. Agent Routing &amp; Local Residency</h3>
           <ul>
-            <li><strong>codex</strong> (architect) — <code>run_codex</code> routes to <strong>Ollama qwen3.8:27b</strong> via a lean <code>CODEX_HOME</code> (avoids the ~291k-token prompt overflow).</li>
-            <li><strong>agy</strong> — <code>run_agy</code> -> opencode; on non-zero exit, <code>agy_fallback</code> -> hermes/Ollama.</li>
-            <li><strong>claude</strong> (frontier) — <code>run_claude</code>; on non-zero exit, <code>claude_fallback</code> -> hermes/Ollama.</li>
-            <li><strong>mantis / openhands / hermes / noop / auto</strong> — direct runners; <code>auto</code> runs local-first and escalates on test failure.</li>
-            <li>Side channels: <code>approval-mcp.js</code> (headless claude approvals), <code>agent-handoff.js</code> (fail -> package a handoff packet for a frontier model).</li>
+            <li><strong>Two distinct routers:</strong> <code>orchestration/model-router.js</code> classifies task difficulty &rarr; agent tier (<code>hermes</code> / <code>claude</code> / <code>mantis</code> / <code>auto</code>); <code>lib/langchain/model-router.js</code> manages in-process Ollama fallback &amp; RAM residency.</li>
+            <li><strong>36GB M5 Max pinning:</strong> <code>gemma4:12b</code> (primary), <code>gemma3:4b</code> (fast), and <code>nomic-embed-text</code> (embed) stay warm with <code>keepAlive: '30m'</code>; cold fallbacks (<code>qwen3.5:4b</code>, <code>qwen2.5-coder:3b</code>) use <code>keepAlive: '0'</code>.</li>
+            <li><strong>Local-first runners:</strong> <code>hermes</code> runs boxed in Docker (<code>orchestration/hermes-agent-config.yaml</code>); <code>claude</code> runs with <code>claude-limit.js</code> fallback to free Hermes on usage limits.</li>
+            <li><strong>Live services:</strong> Ollama <code>:11434</code>, OpenHands <code>:3000</code> (via CanvasGate <code>:3001</code>), OpenClaw <code>:18789</code> (online per telemetry), Meilisearch <code>:7700</code>.</li>
           </ul>
           <h3 style="color: #f59e0b; margin-top: 16px;">3. Portal Isolation (P0.6)</h3>
           <ul>
             <li>Runs are tagged <code>portal=team|drisyon</code>; <code>scopedReader(readAllRuns, PORTAL)</code> returns only that portal's runs.</li>
             <li>Per-portal state files: <code>*.drisyon.json</code> (the team portal keeps the original names).</li>
-            <li>Gate: <code>team.mytestbed.tech</code> has a Cloudflare Access SSO app; <code>drisyon.mytestbed.tech</code> (P0.2) has none yet, so agents stay off its tunnelled path until <code>ACCESS_AUD</code> is set.</li>
+            <li>Gate: <code>team.mytestbed.tech</code> has a Cloudflare Access SSO app; <code>drisyon.mytestbed.tech</code> stays blocked for tunnelled agent routes until <code>ACCESS_AUD</code> is set.</li>
           </ul>
         </div>
       </div>
@@ -724,49 +1056,26 @@
         <a href="/evals" style="color: var(--status-blue); text-decoration: none; font-weight: 600; margin-left: 6px;">Open interactive Eval &amp; Harness Lab →</a>
       </p>
 
-      <div class="grid-2">
+      <div class="harness-grid" id="harness-grid"></div>
+      <div class="grid-2" style="margin-top:16px;">
         <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">1. Coverage Map (8 components -> your files)</h3>
-          <pre style="white-space:pre; overflow-x:auto; background:rgba(10,15,26,0.9); border:1px solid rgba(255,255,255,0.12); border-radius:8px; padding:14px 16px; font-family:'JetBrains Mono',monospace; font-size:0.78rem; line-height:1.35; color:#a5d6a7;">
-   #  COMPONENT             STATUS  WHERE IN THE REPO (verified this branch)
-   1  Execution loop        STRONG  agent-dispatch.sh, run-control.js,
-                                     runs.jsonl; auto->hermes + claude-limit.js
-   2  Context management     GOOD    context compaction, Headroom :8787/v1,
-                                     on-demand skills, portal-scope.js
-   3  Tools & skills        STRONG  skills + specialists/catalog.json (268),
-                                     tool_search, MCP
-   4  Sandbox / env         MIXED   hermes boxed in Docker (#46), git worktrees,
-                                     static-policy.js, secret-scan.js
-                                     ^ claude/codex run on the HOST, not boxed
-   5  Memory / checkpoint   GOOD    second-brain, session_search, followup.js,
-                                     milestones.json, recap
-                                     ^ hermes session id only at end (no resume)
-   6  Eval / feedback       GOOD    evals/eval-runner.js (real dispatch + hidden
-                                     tests + /api/eval/leaderboard), trajectory-eval.js
-                                     ^ evals run separately, not a per-run gate
-   7  Safety / security     STRONG  prompt-injection fix + evals/injection,
-                                     FR-CHAT-07 guardrail, rebac-engine.js,
-                                     access-auth.js (fails closed), audit logs
-   8  Observability / cost  GOOD    telemetry-daemon.js, telemetry.json, Costs/AI
-                                     ledger, run-steps.js, claude-limit.js
-                                     ^ no per-run budget; no unified trace
-          </pre>
-          <p style="font-size:0.78rem;color:var(--color-text-muted);margin-top:8px;">
-            ~6.5 / 8 strong or good. 3 thin (1 time-budget, 5 resume, 6 per-run gate); 1 uneven (4 sandbox).
-          </p>
+          <h3 style="color: #34d399; margin-top: 0;">Updated Gaps &amp; Priority Fixes</h3>
+          <ul>
+            <li><strong>6 — Eval gate now active (DONE <code>05ecf03</code>).</strong> <code>orchestration/eval-gate.js</code> scores runs deterministically and <code>issue-poller.js</code> holds PR pushes below <code>POLLER_MIN_EVAL_SCORE=60</code>, passing flags into <code>buildFixTask</code> and <code>dev-loop-graph.js</code> retries.</li>
+            <li><strong>1 / 8 — Per-run time + token budget.</strong> Daily paid-run cap exists (<code>dispatch-cap.js</code>, <code>claude-limit.js</code>); next win is graceful checkpointing before <code>run_timeout</code> kills a run.</li>
+            <li><strong>5 — Hermes checkpoint / resume.</strong> Hermes reports its session id only at the end; stream it at start so stopped runs can resume cleanly.</li>
+            <li><strong>4 — Unify sandboxing.</strong> Box <code>claude</code> / <code>codex</code> like Hermes (Docker) where feasible, or document explicit host-execution trust boundaries.</li>
+          </ul>
         </div>
         <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">2. Gaps &amp; Priority Fixes (in order)</h3>
-          <ul>
-            <li><strong>6 — Gate live runs with evals.</strong> <code>evals/eval-runner.js</code> already runs golden tasks through the <em>real</em> dispatch + hidden tests + <code>/api/eval/leaderboard</code>; wire that score into the production dispatch / PR path so a run's quality is graded, not just "tests pass." Biggest jump.</li>
-            <li><strong>1 / 8 — Per-run time + token budget.</strong> A daily paid-runs cap exists (<code>claude-limit.js</code>); add a per-run budget that stops + checkpoints gracefully instead of <code>run_timeout</code> killing the run.</li>
-            <li><strong>5 — Hermes checkpoint / resume.</strong> Hermes reports its session id only at the end, so a stopped / redirected hermes run starts fresh instead of resuming. Stream the id at start so <code>followup.js</code> can <code>--resume</code>.</li>
-            <li><strong>4 — Unify sandboxing.</strong> Box <code>claude</code> / <code>codex</code> like hermes (Docker), or document why host execution is acceptable for them.</li>
-          </ul>
-          <h3 style="color: #f59e0b; margin-top: 16px;">3. Grounding</h3>
-          <ul>
-            <li>Every file above was verified present on this branch (audit trail in daily memory + LESSONS).</li>
-            <li>Design doc for fix #1: <code>docs/ONLINE_EVAL_GATE.md</code>.</li>
+          <h3 style="color: #f59e0b; margin-top: 0;">Interactive View &amp; Grounding</h3>
+          <p style="font-size:0.84rem; color: var(--color-text-muted);">
+            Click any pillar card above to highlight its node inside the <strong>Harness 8-Pillar Map</strong> diagram, or jump straight to it:
+          </p>
+          <button class="arch-btn active" type="button" onclick="jumpToArchView('harness', 'all')">Open Harness 8-Pillar Map</button>
+          <ul style="margin-top:12px;">
+            <li>Overall coverage: <strong>~7.2 / 8 strong or good</strong> after closing the online eval-gate retry loop.</li>
+            <li>Design doc: <code>docs/ONLINE_EVAL_GATE.md</code>.</li>
           </ul>
         </div>
       </div>
@@ -1063,17 +1372,17 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
   </div>
 
   <script>
-    function filterSection(topic) {
-      document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-      event.target.classList.add('active');
+    function filterSection(topic, btn) {
+      document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
 
       const cards = document.querySelectorAll('.section-topic');
       if (topic === 'all') {
-        cards.forEach(c => c.style.display = 'block');
+        cards.forEach((c) => { c.style.display = 'block'; });
         return;
       }
 
-      cards.forEach(c => {
+      cards.forEach((c) => {
         if (c.id === `sec-${topic}`) {
           c.style.display = 'block';
           c.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1082,37 +1391,550 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
         }
       });
     }
+
+    function el(tag, attrs, text) {
+      const node = document.createElement(tag);
+      if (attrs) {
+        Object.keys(attrs).forEach((k) => {
+          if (attrs[k] !== undefined && attrs[k] !== null) node.setAttribute(k, String(attrs[k]));
+        });
+      }
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
     async function executeSemanticSearch() {
       const q = document.getElementById('wiki-search-input').value.trim();
       const resultsEl = document.getElementById('wiki-search-results');
       if (!q) return;
       resultsEl.style.display = 'block';
-      resultsEl.innerHTML = '<div style="color: var(--color-text-muted); font-size: 0.85rem; padding: 6px 0;">Searching episodic and procedural memory with local embeddings...</div>';
+      resultsEl.replaceChildren(
+        el('div', { style: 'color: var(--color-text-muted); font-size: 0.85rem; padding: 6px 0;' },
+          'Searching episodic and procedural memory with local embeddings...')
+      );
       try {
         const res = await fetch(`/api/memory/search?q=${encodeURIComponent(q)}&tenant=*&topK=6`);
         const data = await res.json();
         if (!data.ok || !data.memories || data.memories.length === 0) {
-          resultsEl.innerHTML = '<div style="color: var(--color-text-muted); font-size: 0.85rem; padding: 8px 0;">No matching memories found for this query.</div>';
+          resultsEl.replaceChildren(
+            el('div', { style: 'color: var(--color-text-muted); font-size: 0.85rem; padding: 8px 0;' },
+              'No matching memories found for this query.')
+          );
           return;
         }
-        let html = `<div style="font-size: 0.8rem; color: var(--status-green); margin-bottom: 10px; font-weight: 600;">Found ${data.count} memories (Ranker: ${data.ranker}):</div>`;
-        data.memories.forEach(m => {
-          html += `
-            <div style="background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <strong style="color: #67e8f9; font-size: 0.9rem;">${m.title || m.id}</strong>
-                <span style="background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-family: 'JetBrains Mono', monospace;">Score: ${m.score}</span>
-              </div>
-              <div style="font-size: 0.85rem; color: #e2e8f0; line-height: 1.5;">${m.content}</div>
-              <div style="margin-top: 6px; font-size: 0.72rem; color: var(--color-text-muted); font-family: 'JetBrains Mono', monospace;">Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'} · Project: ${m.projectId || '-'}</div>
-            </div>
-          `;
+        const frag = document.createDocumentFragment();
+        frag.appendChild(
+          el('div', { style: 'font-size: 0.8rem; color: var(--status-green); margin-bottom: 10px; font-weight: 600;' },
+            `Found ${data.count} memories (Ranker: ${data.ranker}):`)
+        );
+        data.memories.forEach((m) => {
+          const card = el('div', {
+            style: 'background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;',
+          });
+          const top = el('div', {
+            style: 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;',
+          });
+          top.appendChild(el('strong', { style: 'color: #67e8f9; font-size: 0.9rem;' }, m.title || m.id));
+          top.appendChild(el('span', {
+            style: "background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-family: 'JetBrains Mono', monospace;",
+          }, `Score: ${m.score}`));
+          card.appendChild(top);
+          card.appendChild(el('div', { style: 'font-size: 0.85rem; color: #e2e8f0; line-height: 1.5;' }, m.content));
+          card.appendChild(el('div', {
+            style: "margin-top: 6px; font-size: 0.72rem; color: var(--color-text-muted); font-family: 'JetBrains Mono', monospace;",
+          }, `Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'} · Project: ${m.projectId || '-'}`));
+          frag.appendChild(card);
         });
-        resultsEl.innerHTML = html;
+        resultsEl.replaceChildren(frag);
       } catch (err) {
-        resultsEl.innerHTML = `<div style="color: var(--status-red); font-size: 0.85rem;">Search failed: ${err.message}</div>`;
+        resultsEl.replaceChildren(
+          el('div', { style: 'color: var(--status-red); font-size: 0.85rem;' }, `Search failed: ${err.message}`)
+        );
       }
     }
+
+    // ---- Archify-style Interactive Architecture Engine (zero deps) ----
+    (function initArchAtlas() {
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const svgEl = document.getElementById('arch-svg');
+      const shell = document.getElementById('arch-shell');
+      const tracesEl = document.getElementById('arch-traces');
+      const inspectorEl = document.getElementById('arch-inspector');
+      const harnessGridEl = document.getElementById('harness-grid');
+      if (!svgEl || !shell) return;
+
+      const PALETTE = {
+        ingress: { stroke: '#38bdf8', darkFill: '#0b1e2e', lightFill: '#e0f2fe', text: '#7dd3fc', lightText: '#0369a1' },
+        orch: { stroke: '#a78bfa', darkFill: '#1b1433', lightFill: '#ede9fe', text: '#c4b5fd', lightText: '#5b21b6' },
+        exec: { stroke: '#34d399', darkFill: '#09241e', lightFill: '#d1fae5', text: '#6ee7b7', lightText: '#047857' },
+        data: { stroke: '#fbbf24', darkFill: '#241b08', lightFill: '#fef3c7', text: '#fcd34d', lightText: '#b45309' },
+        gate: { stroke: '#f87171', darkFill: '#2a1014', lightFill: '#fee2e2', text: '#fca5a5', lightText: '#b91c1c' },
+      };
+
+      const HARNESS_PILLARS = [
+        { id: 'hp1', num: '1', name: 'Execution Loop', status: 'STRONG', pct: 92, color: '#34d399', files: 'agent-dispatch.sh, run-control.js, loop-guard.js', note: 'Time-boxed worktrees, oscillation breaker, claude-limit fallback.' },
+        { id: 'hp2', num: '2', name: 'Context Management', status: 'GOOD', pct: 80, color: '#38bdf8', files: 'repo-grounding.js, precompact-preserver.js, portal-scope.js', note: 'BFS repo grounding, compaction checkpoints, strict portal isolation.' },
+        { id: 'hp3', num: '3', name: 'Tools & Skills', status: 'STRONG', pct: 90, color: '#34d399', files: 'specialists/catalog.json (268), approval-mcp.js', note: 'SHA-256 pinned personas, auto-suggestion, MCP approvals.' },
+        { id: 'hp4', num: '4', name: 'Sandbox / Env', status: 'MIXED', pct: 68, color: '#fbbf24', files: 'hermes-agent-config.yaml, secret-scan.js, static-policy.js', note: 'Hermes boxed in Docker; Claude/Codex still run on host.' },
+        { id: 'hp5', num: '5', name: 'Memory / Checkpoint', status: 'GOOD', pct: 82, color: '#38bdf8', files: 'memory-engine.js, sqlite-checkpointer.js, followup.js', note: 'LangGraph HITL persisted in SQLite; Hermes session id emits at end.' },
+        { id: 'hp6', num: '6', name: 'Eval / Feedback Gate', status: 'STRONG', pct: 90, color: '#34d399', files: 'eval-gate.js, issue-poller.js, dev-loop-graph.js', note: 'Closed loop (05ecf03): scores < 60 hold PRs and feed retry flags.' },
+        { id: 'hp7', num: '7', name: 'Safety / Security', status: 'STRONG', pct: 95, color: '#34d399', files: 'access-auth.js, rebac-engine.js, safety-filter.js, issue-triage-graph.js', note: 'Fail-closed JWT, ReBAC, unsafe triage short-circuit before LLM calls.' },
+        { id: 'hp8', num: '8', name: 'Observability / Cost', status: 'GOOD', pct: 84, color: '#38bdf8', files: 'telemetry-daemon.js, ai-ledger.js, dispatch-cap.js', note: 'Live telemetry, paid-run cap, ledger callbacks on LangChain calls.' },
+      ];
+
+      const VIEWS = {
+        architecture: {
+          title: 'System Architecture',
+          viewBox: '0 0 920 450',
+          groups: [
+            { x: 18, y: 18, w: 170, h: 414, label: 'INGRESS & PORTALS' },
+            { x: 208, y: 18, w: 230, h: 414, label: 'ORCHESTRATION & SAFETY' },
+            { x: 458, y: 18, w: 215, h: 414, label: 'EXECUTION & SANDBOX' },
+            { x: 693, y: 18, w: 209, h: 414, label: 'LOCAL AI, DATA & OBSERVABILITY' },
+          ],
+          nodes: [
+            { id: 'cf', x: 32, y: 54, w: 142, h: 60, cat: 'ingress', title: 'Cloudflare Tunnel', sub: 'Access RS256 JWT', file: 'access-auth.js', meta: 'team.mytestbed.tech · canvas', desc: 'Edge SSO + origin JWT verification (fails closed). Localhost bypasses outer tunnel auth.' },
+            { id: 'team', x: 32, y: 140, w: 142, h: 60, cat: 'ingress', title: 'Arunachala Portal', sub: ':8787 · PM2 #0', file: 'server.js', meta: 'PORT=8787 · portal=team', desc: 'Primary operator workstation: /agents, /spec, /wiki, /context, /api/dev/*.' },
+            { id: 'drisyon', x: 32, y: 224, w: 142, h: 60, cat: 'ingress', title: 'Drisyon Portal', sub: ':8788 · PM2 #1', file: 'server.js (.env.drisyon)', meta: 'PORT=8788 · portal=drisyon', desc: 'Tenant-isolated client dashboard. Tunnelled agent routes stay gated until ACCESS_AUD is set.' },
+            { id: 'gh', x: 32, y: 312, w: 142, h: 60, cat: 'ingress', title: 'GitHub Issues', sub: 'agent:ready queue', file: 'orchestration/issue-poller.js', meta: 'Poll every 60s · max 2', desc: 'Durable work queue replacing chat. Only POLLER_AUTHORS may dispatch issues.' },
+
+            { id: 'triage', x: 224, y: 54, w: 198, h: 62, cat: 'gate', title: 'Safety & Triage Graph', sub: 'short-circuit on unsafe', file: 'lib/langgraph/issue-triage-graph.js', meta: 'USE_LANGGRAPH=true', desc: 'Blocks risky text at safety_check before classify_issue/draft_spec/select_specialist run. Holds under agent:needs-confirm.' },
+            { id: 'router', x: 224, y: 140, w: 198, h: 62, cat: 'orch', title: 'Routing & ReBAC Gate', sub: 'difficulty -> tier', file: 'orchestration/model-router.js', meta: 'lib/langgraph/routing-graph.js', desc: 'Enforces ReBAC + teammate-mode.js + paid-run cap at spawnAgentDispatch choke point.' },
+            { id: 'devloop', x: 224, y: 226, w: 198, h: 64, cat: 'orch', title: 'Dev Loop & Ask Graphs', sub: 'HITL interrupt + SQLite', file: 'lib/langgraph/dev-loop-graph.js', meta: 'POST /api/dev/loop · NodeSqliteSaver', desc: 'Persistent spec -> safety -> HITL approval -> dispatch -> eval_score audit -> retryFeedback loop.' },
+            { id: 'ollamaRouter', x: 224, y: 314, w: 198, h: 62, cat: 'orch', title: 'Ollama Residency Router', sub: '2 pinned + embed', file: 'lib/langchain/model-router.js', meta: 'keepAlive: 30m / 0', desc: 'Pins gemma4:12b, gemma3:4b, and nomic-embed-text on 36GB unified RAM; cold fallbacks unload immediately.' },
+
+            { id: 'dispatch', x: 474, y: 74, w: 183, h: 66, cat: 'exec', title: 'agent-dispatch.sh', sub: 'git worktree + loop-guard', file: 'orchestration/agent-dispatch.sh', meta: 'orchestration/loop-guard.js', desc: 'Creates isolated <repo>--<branch> worktree, writes run start/end, traps SIGTERM, enforces loop-guard.' },
+            { id: 'hermes', x: 474, y: 168, w: 183, h: 62, cat: 'exec', title: 'Hermes (Docker Box)', sub: 'local default · free', file: 'orchestration/hermes-agent-config.yaml', meta: 'HOME=/tmp · readonly/sandbox', desc: 'Containerized local runner seeing only its worktree. Never inherits Discord/Telegram tokens.' },
+            { id: 'claude', x: 474, y: 254, w: 183, h: 60, cat: 'exec', title: 'Claude / Codex / Mantis', sub: 'auto escalates on fail', file: 'orchestration/claude-limit.js', meta: 'CLAUDE_LEAN=true · cap=20/day', desc: 'Paid expert runners with approval-mcp.js cards; falls back to free Hermes on usage limits.' },
+            { id: 'evalgate', x: 474, y: 338, w: 183, h: 62, cat: 'gate', title: 'Eval Gate & Secret Scan', sub: 'minEvalScore = 60', file: 'orchestration/eval-gate.js', meta: 'POLLER_MIN_EVAL_SCORE=60', desc: 'Zero-LLM deterministic score + secret-scan.js before push. Low-score runs hold PR creation and keep worktree.' },
+
+            { id: 'ollama', x: 709, y: 54, w: 177, h: 62, cat: 'data', title: 'Ollama Metal GPU', sub: '127.0.0.1:11434', file: 'lib/langchain/models.js', meta: 'M5 Max · 36GB Unified RAM', desc: 'Local inference for personas, task specs, embeddings, and Hermes. maxRetries: 0 prevents stalls.' },
+            { id: 'canvas', x: 709, y: 140, w: 177, h: 58, cat: 'exec', title: 'OpenHands & OpenClaw', sub: ':3000 & :18789 online', file: 'canvas-gate.js', meta: 'telemetry.json live', desc: 'OpenHands sandbox behind CanvasGate (:3001). OpenClaw gateway reported online on :18789.' },
+            { id: 'memory', x: 709, y: 222, w: 177, h: 64, cat: 'data', title: 'Memory & Search', sub: 'SQLite · Supabase · Meili', file: 'memory-engine.js', meta: 'Meilisearch :7700 · RLS', desc: '4-tier local memory + optional Supabase team sync (private owner RLS) + CampusGTM Meilisearch.' },
+            { id: 'ledger', x: 709, y: 312, w: 177, h: 68, cat: 'data', title: 'Ledger & Telemetry', sub: 'runs.jsonl · ai-calls.jsonl', file: 'team-store/ai-ledger.js', meta: 'telemetry-daemon.js', desc: 'Append-only run and token ledger, live CPU/GPU/port probe, and per-portal scopedReader.' },
+          ],
+          edges: [
+            { from: 'cf', to: 'team', label: 'JWT ok' },
+            { from: 'cf', to: 'drisyon', label: 'login' },
+            { from: 'team', to: 'router', label: 'dispatch' },
+            { from: 'drisyon', to: 'router', label: 'scoped' },
+            { from: 'gh', to: 'triage', label: 'issue' },
+            { from: 'triage', to: 'router', label: 'ready' },
+            { from: 'team', to: 'devloop', label: '/api/dev/loop' },
+            { from: 'devloop', to: 'ollamaRouter', label: 'spec' },
+            { from: 'ollamaRouter', to: 'ollama', label: 'keepAlive' },
+            { from: 'router', to: 'dispatch', label: 'spawn' },
+            { from: 'dispatch', to: 'hermes', label: 'free' },
+            { from: 'dispatch', to: 'claude', label: 'escalate' },
+            { from: 'hermes', to: 'ollama', label: 'Metal' },
+            { from: 'dispatch', to: 'evalgate', label: 'score' },
+            { from: 'evalgate', to: 'devloop', label: 'flags' },
+            { from: 'evalgate', to: 'ledger', label: 'eval.json' },
+            { from: 'team', to: 'memory', label: 'RAG' },
+            { from: 'dispatch', to: 'ledger', label: 'runs' },
+            { from: 'canvas', to: 'ledger', label: 'probe' },
+          ],
+          traces: [
+            { id: 'all', label: 'All Components' },
+            { id: 'issue_pr', label: 'Issue → PR', nodes: ['gh', 'triage', 'router', 'dispatch', 'hermes', 'ollama', 'evalgate', 'ledger'] },
+            { id: 'hitl', label: 'HITL Dev Loop', nodes: ['cf', 'team', 'devloop', 'ollamaRouter', 'ollama', 'evalgate'] },
+            { id: 'portal_iso', label: 'Portal & Memory', nodes: ['cf', 'team', 'drisyon', 'memory', 'ledger'] },
+          ],
+        },
+        dataflow: {
+          title: 'End-to-End Request Flow',
+          viewBox: '0 0 920 420',
+          groups: [
+            { x: 18, y: 20, w: 884, h: 380, label: 'QUERY → SAFETY & TRIAGE → EXECUTION → EVAL GATE → PR / PORTAL READ-BACK' },
+          ],
+          nodes: [
+            { id: 'u1', x: 38, y: 120, w: 122, h: 66, cat: 'ingress', title: 'User / Issue', sub: 'AGENT_BY + PORTAL', file: 'ask.html / GitHub', meta: 'team | drisyon', desc: 'Entry from /agents, /spec, CLI, or GitHub issue labelled agent:ready.' },
+            { id: 'g1', x: 186, y: 120, w: 124, h: 66, cat: 'gate', title: 'Auth & ReBAC', sub: 'Access JWT + cap', file: 'access-auth.js', meta: 'rebac-engine.js', desc: 'Checks Cloudflare Access JWT, portal tenant, teammate-mode.js, and daily paid-run cap.' },
+            { id: 't1', x: 336, y: 120, w: 132, h: 66, cat: 'gate', title: 'Triage & Safety', sub: 'issue-triage-graph', file: 'lib/langgraph/issue-triage-graph.js', meta: 'safety-filter.js', desc: 'Short-circuits destructive prompts before LLM nodes unless agent:confirmed is set.' },
+            { id: 'hold', x: 336, y: 270, w: 132, h: 62, cat: 'gate', title: 'Held: Confirm', sub: 'agent:needs-confirm', file: 'orchestration/issue-poller.js', meta: '0 LLM calls spent', desc: 'Stops unsafe issues immediately, labels agent:needs-confirm, posts safety reason.' },
+            { id: 'd1', x: 494, y: 120, w: 132, h: 66, cat: 'exec', title: 'Isolated Dispatch', sub: 'worktree + sandbox', file: 'orchestration/agent-dispatch.sh', meta: 'Docker Hermes / host', desc: 'Branches <repo>--<branch>, runs time-boxed agent with loop-guard.js protection.' },
+            { id: 'e1', x: 652, y: 120, w: 124, h: 66, cat: 'gate', title: 'Eval + Secret Gate', sub: 'score >= 60 + scan', file: 'orchestration/eval-gate.js', meta: 'secret-scan.js', desc: 'Deterministic shadow score + secret scan before git push or PR creation.' },
+            { id: 'retry', x: 494, y: 270, w: 168, h: 62, cat: 'orch', title: 'Retry w/ Eval Flags', sub: 'buildFixTask + evalInfo', file: 'orchestration/issue-poller.js', meta: 'worktree preserved', desc: 'Score < 60 holds PR at agent:failed and feeds trajectory_flags into fix/retry prompts.' },
+            { id: 'pr', x: 798, y: 120, w: 92, h: 66, cat: 'data', title: 'PR & UI', sub: 'portal-scoped', file: 'portal-scope.js', meta: 'runs.jsonl', desc: 'Opens PR, logs eval.json, and renders only the caller portal runs.' },
+          ],
+          edges: [
+            { from: 'u1', to: 'g1', label: 'request' },
+            { from: 'g1', to: 't1', label: 'authorized' },
+            { from: 't1', to: 'hold', label: 'unsafe' },
+            { from: 't1', to: 'd1', label: 'safe' },
+            { from: 'd1', to: 'e1', label: 'diff + log' },
+            { from: 'e1', to: 'retry', label: 'score < 60' },
+            { from: 'retry', to: 'd1', label: 'retry flags' },
+            { from: 'e1', to: 'pr', label: 'pass + clean' },
+          ],
+          traces: [
+            { id: 'all', label: 'All Paths' },
+            { id: 'issue_pr', label: 'GitHub Issue → PR', nodes: ['u1', 'g1', 't1', 'd1', 'e1', 'pr'] },
+            { id: 'blocked', label: 'Unsafe Prompt Blocked', nodes: ['u1', 'g1', 't1', 'hold'] },
+            { id: 'eval_retry', label: 'Eval Gate Retry', nodes: ['u1', 'g1', 't1', 'd1', 'e1', 'retry'] },
+          ],
+        },
+        langgraph: {
+          title: 'LangGraph HITL & Eval Loop',
+          viewBox: '0 0 920 420',
+          groups: [
+            { x: 18, y: 20, w: 884, h: 380, label: 'DEV-LOOP-GRAPH.JS (NODE:SQLITE CHECKPOINTED · POST /API/DEV/LOOP)' },
+          ],
+          nodes: [
+            { id: 'lspec', x: 38, y: 120, w: 132, h: 66, cat: 'orch', title: 'generate_spec', sub: 'BFS repo-grounding', file: 'lib/langchain/task-spec.js', meta: 'listRepoFiles(500)', desc: 'Generates structured spec grounded in real repo paths using pinned resident Ollama models.' },
+            { id: 'lsafe', x: 196, y: 120, w: 128, h: 66, cat: 'gate', title: 'safety_gate', sub: 'validateDispatchSafety', file: 'safety-filter.js', meta: 'block if unsafe', desc: 'Blocks destructive commands before HITL interrupt or dispatch.' },
+            { id: 'lhitl', x: 350, y: 120, w: 136, h: 66, cat: 'ingress', title: 'hitl_review', sub: 'interrupt() paused', file: 'lib/langgraph/sqlite-checkpointer.js', meta: 'logs/langgraph-dev-loop.db', desc: 'Persists graph state in node:sqlite and waits for Command({ resume: { approved } }).' },
+            { id: 'ldisp', x: 512, y: 120, w: 126, h: 66, cat: 'exec', title: 'dispatch', sub: 'attempt + retryFeedback', file: 'lib/langgraph/dev-loop-graph.js', meta: 'maxRetries (1..3)', desc: 'Passes previousAudit and formatted eval-gate retryFeedback on subsequent attempts.' },
+            { id: 'laudit', x: 664, y: 120, w: 126, h: 66, cat: 'gate', title: 'diff_audit', sub: 'eval_score >= 60', file: 'orchestration/eval-gate.js', meta: 'formatEvalFeedback()', desc: 'Checks verdict, critical flags, and eval_score threshold; sets blockedByEval when gated.' },
+            { id: 'lfin', x: 812, y: 120, w: 80, h: 66, cat: 'data', title: 'finalize', sub: 'prAllowed', file: 'lib/langgraph/dev-loop-graph.js', meta: 'done | review', desc: 'Sets status=done/prAllowed=true on pass, or needs_human_review/prAllowed=false when gated.' },
+            { id: 'lblock', x: 196, y: 274, w: 128, h: 58, cat: 'gate', title: 'END (blocked)', sub: 'status: blocked', file: 'lib/langgraph/dev-loop-graph.js', meta: 'no dispatch', desc: 'Terminates safely when safety_gate rejects the task.' },
+            { id: 'lrej', x: 350, y: 274, w: 136, h: 58, cat: 'ingress', title: 'END (rejected)', sub: 'approved: false', file: 'lib/langgraph/dev-loop-graph.js', meta: 'human veto', desc: 'Operator declined at HITL checkpoint.' },
+          ],
+          edges: [
+            { from: 'lspec', to: 'lsafe', label: 'spec' },
+            { from: 'lsafe', to: 'lblock', label: '!ok' },
+            { from: 'lsafe', to: 'lhitl', label: 'ok' },
+            { from: 'lhitl', to: 'lrej', label: 'reject' },
+            { from: 'lhitl', to: 'ldisp', label: 'approve' },
+            { from: 'ldisp', to: 'laudit', label: 'diff' },
+            { from: 'laudit', to: 'ldisp', label: 'retryFeedback' },
+            { from: 'laudit', to: 'lfin', label: 'pass / max' },
+          ],
+          traces: [
+            { id: 'all', label: 'Full State Machine' },
+            { id: 'happy', label: 'Approve → Pass', nodes: ['lspec', 'lsafe', 'lhitl', 'ldisp', 'laudit', 'lfin'] },
+            { id: 'retry', label: 'Eval Fail → Retry', nodes: ['ldisp', 'laudit'] },
+            { id: 'veto', label: 'Safety Block', nodes: ['lspec', 'lsafe', 'lblock'] },
+          ],
+        },
+        harness: {
+          title: 'Harness 8-Pillar Map',
+          viewBox: '0 0 920 420',
+          groups: [
+            { x: 18, y: 20, w: 884, h: 380, label: 'AGENT = LLM + HARNESS (8 PILLARS AROUND THE MODEL CORE)' },
+          ],
+          nodes: [
+            { id: 'core', x: 355, y: 174, w: 210, h: 74, cat: 'data', title: 'Model Core', sub: 'gemma4:12b · gemma3:4b · Claude', file: 'lib/langchain/model-router.js', meta: 'pinned resident + fallback', desc: 'Small local models become reliable only when wrapped by deterministic harness layers.' },
+            { id: 'hp1', x: 46, y: 58, w: 188, h: 64, cat: 'exec', title: '1. Execution Loop', sub: 'STRONG · 92%', file: 'agent-dispatch.sh', meta: 'loop-guard.js · run-control.js', desc: 'Time-boxed worktrees, SIGTERM traps, oscillation breaker, and usage-limit fallback.' },
+            { id: 'hp2', x: 262, y: 58, w: 188, h: 64, cat: 'ingress', title: '2. Context Mgmt', sub: 'GOOD · 80%', file: 'repo-grounding.js', meta: 'precompact-preserver.js', desc: 'BFS repo grounding, memory top-3 injection, and portal-scoped context views.' },
+            { id: 'hp3', x: 478, y: 58, w: 188, h: 64, cat: 'exec', title: '3. Tools & Skills', sub: 'STRONG · 90%', file: 'specialists/catalog.json', meta: '268 pinned personas + MCP', desc: 'SHA-256 verified specialist guidance, auto-suggestion, and approval-mcp.js.' },
+            { id: 'hp4', x: 694, y: 58, w: 188, h: 64, cat: 'data', title: '4. Sandbox / Env', sub: 'MIXED · 68%', file: 'hermes-agent-config.yaml', meta: 'Docker Hermes · host Claude', desc: 'Hermes is strictly Docker-boxed; Claude/Codex still run directly on the host.' },
+            { id: 'hp5', x: 46, y: 298, w: 188, h: 64, cat: 'ingress', title: '5. Memory & Resume', sub: 'GOOD · 82%', file: 'sqlite-checkpointer.js', meta: 'memory-engine.js · followup.js', desc: 'Persistent SQLite HITL checkpoints and 4-tier memory; Hermes session id emits at end.' },
+            { id: 'hp6', x: 262, y: 298, w: 188, h: 64, cat: 'exec', title: '6. Eval Gate (Closed)', sub: 'STRONG · 90% (NEW)', file: 'orchestration/eval-gate.js', meta: 'POLLER_MIN_EVAL_SCORE=60', desc: 'Upgraded in 05ecf03: low-score runs hold PRs and pass trajectory flags into retry prompts.' },
+            { id: 'hp7', x: 478, y: 298, w: 188, h: 64, cat: 'gate', title: '7. Safety & Security', sub: 'STRONG · 95%', file: 'access-auth.js', meta: 'rebac-engine.js · triage short-circuit', desc: 'Fail-closed JWT, ReBAC, secret-scan.js, and unsafe triage short-circuit.' },
+            { id: 'hp8', x: 694, y: 298, w: 188, h: 64, cat: 'ingress', title: '8. Observability / Cost', sub: 'GOOD · 84%', file: 'telemetry-daemon.js', meta: 'ai-ledger.js · dispatch-cap.js', desc: 'Live CPU/GPU/port probe, AI ledger callbacks, and daily paid-run cap.' },
+          ],
+          edges: [
+            { from: 'hp1', to: 'core' }, { from: 'hp2', to: 'core' }, { from: 'hp3', to: 'core' }, { from: 'hp4', to: 'core' },
+            { from: 'core', to: 'hp5' }, { from: 'core', to: 'hp6' }, { from: 'core', to: 'hp7' }, { from: 'core', to: 'hp8' },
+          ],
+          traces: [
+            { id: 'all', label: 'All 8 Pillars' },
+            { id: 'closed_loop', label: 'Closed Quality Loop', nodes: ['core', 'hp1', 'hp6', 'hp7', 'hp8'] },
+            { id: 'thin', label: 'Next Priorities', nodes: ['core', 'hp4', 'hp5'] },
+          ],
+        },
+      };
+
+      let currentView = 'architecture';
+      let selectedNode = null;
+      let activeTrace = null;
+      let isLight = false;
+
+      function s(tag, attrs, text) {
+        const node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          Object.keys(attrs).forEach((k) => node.setAttribute(k, String(attrs[k])));
+        }
+        if (text !== undefined) node.textContent = String(text);
+        return node;
+      }
+
+      function renderInspector(view, nodeObj) {
+        inspectorEl.replaceChildren();
+        if (!nodeObj) {
+          inspectorEl.appendChild(el('span', { class: 'badge badge-blue', style: 'align-self:flex-start;' }, view.title));
+          inspectorEl.appendChild(el('h4', {}, 'Click any node to inspect'));
+          inspectorEl.appendChild(el('p', {}, 'Selecting a component isolates its upstream and downstream connections, animates active data edges, and shows its real repository file path and runtime flags.'));
+          inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `Nodes: ${view.nodes.length} · Edges: ${view.edges.length} · Commit: 05ecf03`));
+          const list = el('div', { class: 'arch-pill-list' });
+          view.nodes.slice(0, 8).forEach((n) => {
+            const p = el('button', { class: 'arch-mini-pill', type: 'button' }, n.title);
+            p.addEventListener('click', () => { activeTrace = null; selectedNode = n.id; render(); });
+            list.appendChild(p);
+          });
+          inspectorEl.appendChild(list);
+          return;
+        }
+        const pal = PALETTE[nodeObj.cat] || PALETTE.ingress;
+        inspectorEl.appendChild(el('span', {
+          class: 'badge',
+          style: `align-self:flex-start; background:${pal.stroke}22; color:${isLight ? pal.lightText : pal.text}; border:1px solid ${pal.stroke}66;`,
+        }, nodeObj.cat.toUpperCase()));
+        inspectorEl.appendChild(el('h4', {}, nodeObj.title));
+        inspectorEl.appendChild(el('p', {}, nodeObj.desc));
+        inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `File: ${nodeObj.file}`));
+        inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `Runtime: ${nodeObj.meta}`));
+
+        const neighbors = new Set();
+        view.edges.forEach((e) => {
+          if (e.from === nodeObj.id) neighbors.add(e.to);
+          if (e.to === nodeObj.id) neighbors.add(e.from);
+        });
+        if (neighbors.size) {
+          inspectorEl.appendChild(el('div', { style: 'font-size:0.72rem; opacity:0.75; margin-top:4px;' }, 'Connected components:'));
+          const pills = el('div', { class: 'arch-pill-list' });
+          neighbors.forEach((id) => {
+            const target = view.nodes.find((n) => n.id === id);
+            if (!target) return;
+            const btn = el('button', { class: 'arch-mini-pill', type: 'button' }, target.title);
+            btn.addEventListener('click', () => { activeTrace = null; selectedNode = id; render(); });
+            pills.appendChild(btn);
+          });
+          inspectorEl.appendChild(pills);
+        }
+      }
+
+      function renderHarnessGrid() {
+        if (!harnessGridEl) return;
+        const frag = document.createDocumentFragment();
+        HARNESS_PILLARS.forEach((p) => {
+          const tile = el('div', { class: 'harness-tile' });
+          const top = el('div', { class: 'harness-tile-top' });
+          top.appendChild(el('strong', { style: 'font-size:0.86rem; color:#f8fafc;' }, `${p.num}. ${p.name}`));
+          top.appendChild(el('span', {
+            class: 'badge',
+            style: `font-size:0.65rem; background:${p.color}22; color:${p.color}; border:1px solid ${p.color}66;`,
+          }, p.status));
+          tile.appendChild(top);
+          const bar = el('div', { class: 'harness-bar' });
+          bar.appendChild(el('span', { style: `width:${p.pct}%; background:${p.color};` }));
+          tile.appendChild(bar);
+          tile.appendChild(el('div', { class: 'harness-files' }, p.files));
+          tile.appendChild(el('div', { class: 'harness-note' }, p.note));
+          tile.addEventListener('click', () => window.jumpToArchView('harness', 'all', p.id));
+          frag.appendChild(tile);
+        });
+        harnessGridEl.replaceChildren(frag);
+      }
+
+      function render() {
+        const view = VIEWS[currentView];
+        shell.classList.toggle('arch-light', isLight);
+        svgEl.setAttribute('viewBox', view.viewBox);
+        svgEl.replaceChildren();
+
+        document.querySelectorAll('[data-arch-view]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-arch-view') === currentView);
+        });
+
+        tracesEl.replaceChildren();
+        (view.traces || []).forEach((t) => {
+          const btn = el('button', {
+            class: `arch-btn${activeTrace === t.id || (!activeTrace && t.id === 'all') ? ' active' : ''}`,
+            type: 'button',
+            style: 'padding:4px 9px; font-size:0.72rem;',
+          }, t.label);
+          btn.addEventListener('click', () => {
+            selectedNode = null;
+            activeTrace = t.id === 'all' ? null : t.id;
+            render();
+          });
+          tracesEl.appendChild(btn);
+        });
+
+        const defs = s('defs');
+        const marker = s('marker', { id: 'arch-arrow', viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
+        marker.appendChild(s('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: isLight ? '#475569' : '#64748b' }));
+        const markerHi = s('marker', { id: 'arch-arrow-hi', viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
+        markerHi.appendChild(s('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: '#38bdf8' }));
+        defs.appendChild(marker);
+        defs.appendChild(markerHi);
+        svgEl.appendChild(defs);
+
+        // Groups
+        (view.groups || []).forEach((g) => {
+          svgEl.appendChild(s('rect', {
+            x: g.x, y: g.y, width: g.w, height: g.h, rx: 12,
+            fill: isLight ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.45)',
+            stroke: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.18)',
+            'stroke-dasharray': '5 4',
+          }));
+          svgEl.appendChild(s('text', {
+            x: g.x + 12, y: g.y + 18,
+            fill: isLight ? '#475569' : '#64748b',
+            'font-family': 'JetBrains Mono, monospace',
+            'font-size': '10',
+            'font-weight': '600',
+            'letter-spacing': '0.06em',
+          }, g.label));
+        });
+
+        const nodeMap = new Map(view.nodes.map((n) => [n.id, n]));
+        let focusSet = null;
+        if (selectedNode) {
+          focusSet = new Set([selectedNode]);
+          view.edges.forEach((e) => {
+            if (e.from === selectedNode) focusSet.add(e.to);
+            if (e.to === selectedNode) focusSet.add(e.from);
+          });
+        } else if (activeTrace) {
+          const tr = (view.traces || []).find((t) => t.id === activeTrace);
+          if (tr && tr.nodes) focusSet = new Set(tr.nodes);
+        }
+
+        // Edges
+        view.edges.forEach((e) => {
+          const a = nodeMap.get(e.from);
+          const b = nodeMap.get(e.to);
+          if (!a || !b) return;
+          const ax = a.x + a.w / 2;
+          const ay = a.y + a.h / 2;
+          const bx = b.x + b.w / 2;
+          const by = b.y + b.h / 2;
+
+          let sx = ax; let sy = ay; let tx = bx; let ty = by;
+          if (Math.abs(bx - ax) > Math.abs(by - ay)) {
+            sx = bx > ax ? a.x + a.w : a.x;
+            tx = bx > ax ? b.x : b.x + b.w;
+          } else {
+            sy = by > ay ? a.y + a.h : a.y;
+            ty = by > ay ? b.y : b.y + b.h;
+          }
+          const isBack = e.label === 'retryFeedback' || e.label === 'retry flags';
+          const mx = (sx + tx) / 2;
+          const my = (sy + ty) / 2;
+          const d = isBack
+            ? `M ${sx} ${sy} C ${sx} ${sy + 72}, ${tx} ${ty + 72}, ${tx} ${ty}`
+            : Math.abs(bx - ax) > Math.abs(by - ay)
+              ? `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`
+              : `M ${sx} ${sy} C ${sx} ${my}, ${tx} ${my}, ${tx} ${ty}`;
+
+          const edgeActive = focusSet && focusSet.has(e.from) && focusSet.has(e.to);
+          const edgeDim = focusSet && !edgeActive;
+          const cls = `arch-edge${edgeActive ? ' is-active' : ''}${edgeDim ? ' is-dimmed' : ''}`;
+          svgEl.appendChild(s('path', {
+            d,
+            class: cls,
+            stroke: edgeActive ? '#38bdf8' : isLight ? '#64748b' : '#475569',
+            'marker-end': edgeActive ? 'url(#arch-arrow-hi)' : 'url(#arch-arrow)',
+          }));
+
+          if (e.label) {
+            const lx = isBack ? (sx + tx) / 2 : mx;
+            const ly = isBack ? Math.max(sy, ty) + 52 : my - 5;
+            svgEl.appendChild(s('text', {
+              x: lx, y: ly,
+              'text-anchor': 'middle',
+              class: `arch-edge-label${edgeDim ? ' is-dimmed' : ''}`,
+              fill: edgeActive ? '#38bdf8' : isLight ? '#475569' : '#94a3b8',
+            }, e.label));
+          }
+        });
+
+        // Nodes
+        view.nodes.forEach((n) => {
+          const pal = PALETTE[n.cat] || PALETTE.ingress;
+          const isSel = selectedNode === n.id;
+          const isDim = focusSet && !focusSet.has(n.id);
+          const g = s('g', {
+            class: `arch-node${isSel ? ' is-selected' : ''}${isDim ? ' is-dimmed' : ''}`,
+            transform: `translate(${n.x}, ${n.y})`,
+            role: 'button',
+            tabindex: '0',
+            'aria-label': `${n.title}: ${n.sub}`,
+          });
+          g.appendChild(s('rect', {
+            class: 'node-box',
+            x: 0, y: 0, width: n.w, height: n.h, rx: 10,
+            fill: isLight ? pal.lightFill : pal.darkFill,
+            stroke: pal.stroke,
+            'stroke-width': isSel ? 2.6 : 1.4,
+          }));
+          g.appendChild(s('rect', {
+            x: 0, y: 0, width: 4, height: n.h, rx: 2,
+            fill: pal.stroke,
+          }));
+          g.appendChild(s('text', {
+            x: 12, y: 24,
+            fill: isLight ? '#0f172a' : '#f8fafc',
+            'font-family': 'Outfit, sans-serif',
+            'font-size': '12',
+            'font-weight': '600',
+          }, n.title));
+          g.appendChild(s('text', {
+            x: 12, y: 42,
+            fill: isLight ? pal.lightText : pal.text,
+            'font-family': 'JetBrains Mono, monospace',
+            'font-size': '9.5',
+          }, n.sub));
+
+          const select = () => {
+            activeTrace = null;
+            selectedNode = selectedNode === n.id ? null : n.id;
+            render();
+          };
+          g.addEventListener('click', select);
+          g.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(); }
+          });
+          svgEl.appendChild(g);
+        });
+
+        renderInspector(view, selectedNode ? nodeMap.get(selectedNode) : null);
+      }
+
+      document.querySelectorAll('[data-arch-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentView = btn.getAttribute('data-arch-view');
+          selectedNode = null;
+          activeTrace = null;
+          render();
+        });
+      });
+
+      document.getElementById('arch-reset-btn').addEventListener('click', () => {
+        selectedNode = null;
+        activeTrace = null;
+        render();
+      });
+
+      const themeBtn = document.getElementById('arch-theme-btn');
+      themeBtn.addEventListener('click', () => {
+        isLight = !isLight;
+        themeBtn.textContent = isLight ? 'Dark Canvas' : 'Light Canvas';
+        render();
+      });
+
+      document.getElementById('arch-export-btn').addEventListener('click', () => {
+        const xml = new XMLSerializer().serializeToString(svgEl);
+        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `arunachala-${currentView}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      window.jumpToArchView = function (viewName, traceId, nodeId) {
+        currentView = VIEWS[viewName] ? viewName : 'architecture';
+        selectedNode = nodeId || null;
+        activeTrace = traceId && traceId !== 'all' ? traceId : null;
+        const atlas = document.getElementById('sec-atlas');
+        if (atlas) {
+          document.querySelectorAll('.section-topic').forEach((c) => { c.style.display = 'block'; });
+          document.querySelectorAll('.filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
+          atlas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        render();
+      };
+
+      renderHarnessGrid();
+      render();
+    })();
   </script>
 </body>
 </html>
