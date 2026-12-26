@@ -189,7 +189,7 @@ function createDevRoutes({
           const { Command } = require('@langchain/langgraph');
           const { evaluateRun } = require('../orchestration/eval-gate');
           const threadId = String(b.threadId || `dev-loop-${Date.now()}`).trim();
-          const dbFile = path.join(DASHBOARD_DIR, 'logs', 'langgraph-dev-loop.db');
+          const dbFile = path.join(DASHBOARD_DIR, 'logs', 'langgraph-state.db');
           let checkpointer;
           try {
             fs.mkdirSync(path.dirname(dbFile), { recursive: true });
