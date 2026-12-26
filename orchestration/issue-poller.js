@@ -24,6 +24,7 @@ const LABELS = {
   failed: 'agent:failed',
   noChanges: 'agent:no-changes',
   confirmed: 'agent:confirmed',
+  needsConfirm: 'agent:needs-confirm',
 };
 
 const LABEL_DEFS = [
@@ -33,6 +34,7 @@ const LABEL_DEFS = [
   { name: LABELS.failed, color: 'b60205', description: 'Agent run failed; see comment' },
   { name: LABELS.noChanges, color: 'cccccc', description: 'Agent finished without committing anything' },
   { name: LABELS.confirmed, color: 'd93f0b', description: 'Owner confirms a task the safety filter flags' },
+  { name: LABELS.needsConfirm, color: 'e99695', description: 'Held by safety triage pending owner confirmation' },
 ];
 
 const AGENTS = ['claude', 'hermes', 'codex', 'noop', 'auto'];
@@ -57,17 +59,31 @@ function verdictOf(text) {
   return m ? m[1].toLowerCase() : null;
 }
 
-/** What the worker agent hears back: the review, and how to respond. */
-function buildFixTask(reviewText, round, rounds) {
-  return [
+/** What the worker agent hears back: the review, optional eval flags, and how to respond. */
+function buildFixTask(reviewText, round, rounds, evalInfo = null) {
+  const parts = [
     `Review feedback (round ${round} of ${rounds}): a reviewer agent checked your pull request and asked for changes.`,
+  ];
+  if (evalInfo && typeof evalInfo === 'object') {
+    const score = Number.isFinite(Number(evalInfo.eval_score)) ? Number(evalInfo.eval_score) : null;
+    const verdict = evalInfo.gate_verdict || '';
+    const flags = Array.isArray(evalInfo.trajectory_flags) ? evalInfo.trajectory_flags : [];
+    if (score !== null || verdict || flags.length) {
+      parts.push(
+        '',
+        `Eval gate signal: ${score !== null ? `score=${score}/100` : 'score=n/a'}${verdict ? ` verdict=${verdict}` : ''}${flags.length ? ` flags=[${flags.join(', ')}]` : ''}`
+      );
+    }
+  }
+  parts.push(
     '',
     String(reviewText || '').slice(0, MAX_FIX_REVIEW_CHARS),
     '',
     'Address each finding you agree with, commit on this branch, and keep the tests passing.',
     'If you disagree with a finding, do not change the code for it; say why in your final answer.',
-    'End with a short summary of what you changed.',
-  ].join('\n');
+    'End with a short summary of what you changed.'
+  );
+  return parts.join('\n');
 }
 
 function buildReviewTask({ repo, number, pr, base, title, issueBody }) {
@@ -128,6 +144,11 @@ function createPoller(deps) {
     // (text) => Promise<slug|null>: picks a specialist for issues without a
     // specialist:<slug> label. Null turns auto-picking off.
     suggestSpecialist = null,
+    // Optional LangGraph triage hook (wired when USE_LANGGRAPH=true).
+    triageIssue = null,
+    // Minimum deterministic eval_score (0-100) required before pushing / opening a PR.
+    // Runs without an eval_score (e.g. legacy runs or unit test stubs) are not blocked.
+    minEvalScore = 60,
     readLog = () => '',
     // (cwd, base, head) => findings: refuses a push whose commits carry a
     // secret (secret-scan.js). Default: no scan (tests).
@@ -177,14 +198,17 @@ function createPoller(deps) {
       ...job, kind: 'review', pr, agent: reviewAgent, dispatchedAt: now(),
       commitsBefore: Number(run.commits_ahead) || 0, worktree: run.worktree || job.worktree,
       workRunId: run.id || job.workRunId, round: job.round || 0,
+      evalInfo: (run.eval_score !== undefined || run.gate_verdict || Array.isArray(run.trajectory_flags))
+        ? { eval_score: run.eval_score, gate_verdict: run.gate_verdict, trajectory_flags: run.trajectory_flags }
+        : job.evalInfo || null,
     };
     log(`[poller] ${job.repo}#${pr} review -> ${reviewAgent} run ${runId}`);
   }
 
-  // Agent to agent: hand the review to the worker by resuming its session.
-  async function startFix(job, reviewText) {
+  // Agent to agent: hand the review (and optional eval-gate flags) to the worker by resuming its session.
+  async function startFix(job, reviewText, evalInfo = null) {
     const round = (job.round || 0) + 1;
-    const { runId } = await dispatch({ followUpOf: job.workRunId, task: buildFixTask(reviewText, round, fixRounds) });
+    const { runId } = await dispatch({ followUpOf: job.workRunId, task: buildFixTask(reviewText, round, fixRounds, evalInfo) });
     state.active[runId] = { ...job, kind: 'fix', round, dispatchedAt: now() };
     await github.comment(job.repo, job.pr, `Sent the review back to the agent that wrote this PR (round ${round} of ${fixRounds}, run \`${runId}\`). It will push fixes here, or explain why not.`);
     log(`[poller] ${job.repo}#${job.pr} fix round ${round} -> run ${runId}`);
@@ -235,7 +259,7 @@ function createPoller(deps) {
     await github.comment(repo, pr, body);
     if (run.status === 'done' && verdictOf(text) === 'request changes' && (job.round || 0) < fixRounds && job.workRunId) {
       try {
-        await startFix(job, text);
+        await startFix(job, text, job.evalInfo || null);
         return; // the worktree stays for the fix run
       } catch (err) {
         await github.comment(repo, pr, `Could not send the review back to the agent: ${err.message}. Address it by hand.`);
@@ -251,6 +275,16 @@ function createPoller(deps) {
     const commits = Number(run.commits_ahead) || 0;
 
     if (run.status === 'done' && commits > 0) {
+      const hasEvalScore = run.eval_score !== undefined && Number.isFinite(Number(run.eval_score));
+      const evalScore = hasEvalScore ? Number(run.eval_score) : null;
+      if (minEvalScore > 0 && evalScore !== null && evalScore < minEvalScore) {
+        const flags = Array.isArray(run.trajectory_flags) ? run.trajectory_flags : [];
+        const flagLine = flags.length ? `\n\nTrajectory flags to fix:\n${flags.map((f) => `- \`${f}\``).join('\n')}` : '';
+        await setLabel(repo, number, LABELS.running, LABELS.failed);
+        await github.comment(repo, number, `Run \`${runId}\` (\`${job.agent}\`) finished, but the eval gate held PR creation (\`eval_score=${evalScore}/100\`, minimum \`${minEvalScore}\`, verdict \`${run.gate_verdict || 'REJECTED'}\`).${flagLine}\n\nThe branch \`${branch}\` stays in the worktree on the agent host for inspection or retry.`);
+        log(`[poller] ${repo}#${number} PR blocked by eval gate: score=${evalScore} < ${minEvalScore}`);
+        return; // keep the worktree for inspection
+      }
       const leaks = scanSecrets(path, `origin/${job.base}`, branch);
       if (leaks.length) {
         await setLabel(repo, number, LABELS.running, LABELS.failed);
@@ -338,10 +372,44 @@ function createPoller(deps) {
       return;
     }
 
-    await setLabel(repo, number, LABELS.ready, LABELS.running);
     const picked = pickAgent(issue.labels || [], defaultAgent);
     const { agent, confirmed } = picked;
     let { specialist } = picked;
+
+    if (triageIssue) {
+      try {
+        const triage = await triageIssue({
+          issueNumber: issue.number,
+          title: issue.title,
+          body: String(issue.body || '').slice(0, MAX_BODY_CHARS),
+          repo: target.repo,
+          confirmed,
+        });
+        if (triage && triage.action === 'hold_for_confirmation') {
+          await github.removeLabel(repo, number, LABELS.ready);
+          await github.ensureLabel(repo, { name: LABELS.needsConfirm, color: 'e99695', description: 'Held by safety triage pending owner confirmation' });
+          await github.addLabels(repo, number, [LABELS.needsConfirm]);
+          await github.comment(repo, number, `Held by LangGraph triage pending confirmation: ${triage.reason || 'safety filter flagged this issue.'} Add \`${LABELS.confirmed}\` and re-label \`${LABELS.ready}\` to proceed.`);
+          log(`[poller] ${repo}#${number} held by triage: ${triage.reason || 'unsafe'}`);
+          return;
+        }
+        if (triage && !specialist && triage.specialist) specialist = triage.specialist;
+        const extraLabels = (triage && Array.isArray(triage.labelsToAdd) ? triage.labelsToAdd : []).filter(
+          (l) => l && l !== LABELS.ready && l !== LABELS.running
+        );
+        if (extraLabels.length) {
+          for (const l of extraLabels) {
+            await github.ensureLabel(repo, { name: l, color: '5319e7', description: 'Added by LangGraph issue triage' });
+          }
+          await github.addLabels(repo, number, extraLabels);
+        }
+      } catch (err) {
+        // Triage is additive behind USE_LANGGRAPH; never block the queue if it errors.
+        log(`[poller] ${repo}#${number} triage skipped: ${err.message}`);
+      }
+    }
+
+    await setLabel(repo, number, LABELS.ready, LABELS.running);
     if (!specialist && suggestSpecialist && agent !== 'noop') {
       // Auto-pick, and label the issue so the choice is visible and editable.
       try {
@@ -514,14 +582,33 @@ if (require.main === module) {
           // so with a local default they are off unless asked for (paid).
           reviewAgent: process.env.POLLER_REVIEW_AGENT || ((process.env.POLLER_DEFAULT_AGENT || 'hermes') === 'hermes' ? 'off' : 'claude'),
           // agency-agents persona for reviews; 'off' for none.
-          // Issues without a specialist label get the dashboard's top
-          // suggestion (local models, free). POLLER_AUTO_SPECIALIST=false: off.
+          // Auto-pick a specialist (local models, free). POLLER_AUTO_SPECIALIST=false: off.
           suggestSpecialist: process.env.POLLER_AUTO_SPECIALIST === 'false' ? null : async (text) => {
             const res = await fetch(`${DASHBOARD}/api/agents/specialists/suggest?q=${encodeURIComponent(text.slice(0, 500))}`, { signal: AbortSignal.timeout(10000) });
             const body = await res.json().catch(() => ({}));
             const top = res.ok && Array.isArray(body.suggestions) ? body.suggestions[0] : null;
             return top && /^[a-z0-9][a-z0-9-]{1,60}$/.test(top.slug) ? top.slug : null;
           },
+          // Minimum eval_score required to push/open a PR (default 60; 0 disables).
+          minEvalScore: Number.isFinite(Number(process.env.POLLER_MIN_EVAL_SCORE))
+            ? Number(process.env.POLLER_MIN_EVAL_SCORE)
+            : 60,
+          // Opt-in LangGraph issue triage behind USE_LANGGRAPH=true.
+          triageIssue: require('../lib/langchain/models').useLangGraph()
+            ? (() => {
+                const { createIssueTriageGraph } = require('../lib/langgraph/issue-triage-graph');
+                const pickSpec = process.env.POLLER_AUTO_SPECIALIST === 'false'
+                  ? async () => null
+                  : async (text) => {
+                      const res = await fetch(`${DASHBOARD}/api/agents/specialists/suggest?q=${encodeURIComponent(text.slice(0, 500))}`, { signal: AbortSignal.timeout(10000) });
+                      const body = await res.json().catch(() => ({}));
+                      const top = res.ok && Array.isArray(body.suggestions) ? body.suggestions[0] : null;
+                      return top && /^[a-z0-9][a-z0-9-]{1,60}$/.test(top.slug) ? top.slug : null;
+                    };
+                const triageGraph = createIssueTriageGraph({ pickSpecialist: pickSpec });
+                return (input) => triageGraph.invoke(input);
+              })()
+            : null,
           // Review -> fix rounds per PR (0 = reviewer only comments). Each
           // round is one more paid claude run plus a re-review.
           fixRounds: Math.max(0, Math.min(3, Number(process.env.POLLER_FIX_ROUNDS ?? 1) || 0)),

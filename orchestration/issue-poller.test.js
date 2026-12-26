@@ -25,7 +25,7 @@ function fakeGitHub(issues = []) {
   };
 }
 
-function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, gitImpl, now = () => 1_000_000, maxConcurrent = 2, authors, reviewAgent = 'off', reviewSpecialist = null, suggestSpecialist = null, readLog, fixRounds = 0, scanSecrets } = {}) {
+function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, gitImpl, now = () => 1_000_000, maxConcurrent = 2, authors, reviewAgent = 'off', reviewSpecialist = null, suggestSpecialist = null, triageIssue = null, minEvalScore = 60, readLog, fixRounds = 0, scanSecrets } = {}) {
   const github = fakeGitHub(issues);
   const gitCalls = [];
   const dispatched = [];
@@ -38,7 +38,7 @@ function setup({ issues = [], runs = [], state = { active: {} }, dispatchImpl, g
     loadState: () => JSON.parse(JSON.stringify(state)),
     saveState: (s) => { saved = JSON.parse(JSON.stringify(s)); },
     repos: [{ repo: REPO, path: '/work/demo', name: 'demo' }],
-    authors, maxConcurrent, now, log: () => {}, reviewAgent, reviewSpecialist, suggestSpecialist, readLog, fixRounds, ...(scanSecrets ? { scanSecrets } : {}),
+    authors, maxConcurrent, now, log: () => {}, reviewAgent, reviewSpecialist, suggestSpecialist, triageIssue, minEvalScore, readLog, fixRounds, ...(scanSecrets ? { scanSecrets } : {}),
   });
   return { poller, github, gitCalls, dispatched, saved: () => saved };
 }
@@ -402,4 +402,52 @@ test('a clean scan pushes as before', async () => {
   });
   await poller.tick();
   assert.equal(gitCalls[0][0], 'push');
+});
+
+test('eval gate holds PR creation when eval_score is below minEvalScore', async () => {
+  const { poller, github, gitCalls } = setup({
+    state: { active: { r1: job } },
+    runs: [{
+      id: 'r1',
+      status: 'done',
+      commits_ahead: 1,
+      eval_score: 45,
+      gate_verdict: 'REJECTED',
+      trajectory_flags: ['unverified-edit'],
+      worktree: '/work/demo--agent-issue-7-x',
+    }],
+  });
+  await poller.tick();
+  assert.ok(!gitCalls.some((a) => a[0] === 'push' || a[0] === 'worktree'), 'nothing pushed, worktree kept');
+  assert.ok(!github.calls.some((c) => c[0] === 'pull'));
+  assert.ok(github.calls.some((c) => c[0] === 'add' && c[3][0] === LABELS.failed));
+  const msg = commentsOf(github).pop();
+  assert.match(msg, /eval gate held PR creation/);
+  assert.match(msg, /45\/100/);
+  assert.match(msg, /unverified-edit/);
+});
+
+test('buildFixTask includes eval-gate signal when provided', () => {
+  const prompt = buildFixTask('Fix bug', 1, 2, {
+    eval_score: 52,
+    gate_verdict: 'REJECTED',
+    trajectory_flags: ['loop-detected'],
+  });
+  assert.match(prompt, /Eval gate signal: score=52\/100 verdict=REJECTED flags=\[loop-detected\]/);
+});
+
+test('triageIssue holds risky issues under agent:needs-confirm without dispatching', async () => {
+  const { poller, github, dispatched } = setup({
+    issues: [issue(42, { title: 'Run rm -rf /' })],
+    triageIssue: async () => ({
+      action: 'hold_for_confirmation',
+      labelsToAdd: [LABELS.needsConfirm],
+      reason: 'destructive command detected',
+    }),
+  });
+  await poller.tick();
+  assert.equal(dispatched.length, 0);
+  assert.ok(github.calls.some((c) => c[0] === 'remove' && c[3] === LABELS.ready));
+  assert.ok(github.calls.some((c) => c[0] === 'add' && c[3][0] === LABELS.needsConfirm));
+  assert.match(commentsOf(github).pop(), /Held by LangGraph triage/);
 });

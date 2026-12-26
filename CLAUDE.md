@@ -73,9 +73,11 @@ worktree is kept for inspection).
 - State: `logs/issue-poller-state.json` (run id -> issue). Tests:
   `orchestration/issue-poller.test.js`.
 
-Not under PM2 on this Mac (as of 2026-11-17): `openclaw` is not installed.
-`cloudflared` runs outside PM2 (tunnel `d23b354e-...`, `~/.cloudflared/config.yml`,
-as of 2026-11-18) and routes team / drisyon hostnames to 8787 / 8788.
+`openclaw` status: historical notes from 2026-11-17 listed it as not installed;
+as of 2026-12-26, live telemetry (`telemetry.json`) reports OpenClaw **online** on
+port `18789`. `cloudflared` runs outside PM2 (tunnel `d23b354e-...`,
+`~/.cloudflared/config.yml`, as of 2026-11-18) and routes team / drisyon hostnames
+to 8787 / 8788.
 
 **OpenHands (Agent Canvas):** Docker container `openhands-canvas` from
 `infra/docker/openhands.compose.yml`, bound to `127.0.0.1:3000` only (Docker runtime:
@@ -580,6 +582,21 @@ above before it reaches the service.
 - DONE 2026-11-09: `/api/tasks` fallback to local `TASKS.md` with local task creation and section moves when Supabase is not connected (`FR-CHAT-08`).
 - DONE 2026-11-08: Cross-platform hardware discovery (`host-specs.js`) detecting Apple Silicon M5 Max, Metal GPU Assist, and unified memory.
 - DONE 2026-11-08: Dual portal architecture with Cloudflare Tunnel ingress routing: `team.mytestbed.tech` (:8787) and `drisyon.mytestbed.tech` (:8788).
+- **LangGraph / eval-gate wiring (2026-12-26):**
+  - `lib/langgraph/issue-triage-graph.js` short-circuits straight from `safety_check`
+    to `decide_hold` on unsafe issues (no wasted LLM calls), and is wired into
+    `orchestration/issue-poller.js` behind `USE_LANGGRAPH=true` (holds flagged issues
+    under `agent:needs-confirm`).
+  - `orchestration/issue-poller.js` enforces `POLLER_MIN_EVAL_SCORE` (default `60`)
+    when a run reports `eval_score`: low-score runs are held at `agent:failed`
+    instead of pushing / opening a PR, and `buildFixTask` passes eval flags into
+    review-fix retries.
+  - `lib/langgraph/dev-loop-graph.js` formats `eval_score` / `trajectory_flags` into
+    `retryFeedback`, gates `prAllowed` on `minEvalScore`, and is exposed at
+    `POST /api/dev/loop` behind `USE_LANGGRAPH=true`.
+  - `lib/langchain/model-router.js` pins 2 resident LLM roles (`gemma4:12b` primary,
+    `gemma3:4b` fast) plus `nomic-embed-text` (`keepAlive: '30m'`) and marks cold
+    fallbacks `keepAlive: '0'` to avoid 36GB unified-RAM thrashing on the M5 Max.
 - Drisyon memory `search()`'s `tenant:drisyon_core` default bypasses the
   per-tenant filter (see Drisyon memory engine section) - confirm that's
   intentional before relying on it as real multi-tenant isolation.

@@ -2134,6 +2134,114 @@ function handleRequest(req, res) {
           });
           return sendJson(res, 200, { ok: true, ...result });
         }
+        if (devRoute === '/api/dev/loop') {
+          const { useLangGraph } = require('./lib/langchain/models');
+          if (!useLangGraph()) {
+            return sendJson(res, 200, {
+              ok: true,
+              source: 'fallback',
+              fallbackReason: 'USE_LANGGRAPH is not enabled',
+              status: 'disabled',
+            });
+          }
+          const { createDevLoopGraph, DEFAULT_MIN_EVAL_SCORE } = require('./lib/langgraph/dev-loop-graph');
+          const { createSqliteCheckpointer } = require('./lib/langgraph/sqlite-checkpointer');
+          const { Command } = require('@langchain/langgraph');
+          const { evaluateRun } = require('./orchestration/eval-gate');
+          const threadId = String(b.threadId || `dev-loop-${Date.now()}`).trim();
+          const dbFile = path.join(DASHBOARD_DIR, 'logs', 'langgraph-dev-loop.db');
+          let checkpointer;
+          try {
+            fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+            checkpointer = createSqliteCheckpointer(dbFile);
+          } catch (_) {
+            checkpointer = null;
+          }
+          const minEvalScore = Number.isFinite(Number(b.minEvalScore))
+            ? Number(b.minEvalScore)
+            : DEFAULT_MIN_EVAL_SCORE;
+          const graph = createDevLoopGraph({
+            checkpointer,
+            minEvalScore,
+            requireApproval: b.requireApproval !== false,
+            generateSpec: async ({ task, repo }) => {
+              const repoPath = repo ? resolveRepoPath(repo) : DASHBOARD_DIR;
+              const repoFiles = repoPath
+                ? require('./lib/langchain/repo-grounding').listRepoFiles(repoPath, { maxFiles: 500 })
+                : [];
+              const resSpec = await require('./lib/langchain/task-spec').generateTaskSpec({
+                prompt: task,
+                repo,
+                repoFiles,
+                host: OLLAMA_HOST,
+                port: OLLAMA_PORT,
+                model: PERSONA_MODEL,
+                record: ledgerRecord,
+              });
+              return resSpec.spec || { title: task.slice(0, 80), repo };
+            },
+            dispatchRun: async ({ task, repo, attempt, retryFeedback }) => ({
+              ok: true,
+              dryRun: true,
+              runId: `${threadId}-a${attempt}`,
+              repo,
+              task,
+              retryFeedback: retryFeedback || '',
+              diff: String(b.diff || ''),
+            }),
+            auditRun: async ({ diff }) => {
+              const ev = evaluateRun({
+                logText: String(b.log || ''),
+                diffText: diff,
+                touchedFiles: Array.isArray(b.touchedFiles) ? b.touchedFiles : [],
+                exitCode: Number.isFinite(Number(b.exitCode)) ? Number(b.exitCode) : 0,
+                status: 'done',
+              });
+              return { ...ev, passed: ev.eval_score >= minEvalScore && ev.gate_verdict !== 'REJECTED' };
+            },
+          });
+          const config = { configurable: { thread_id: threadId } };
+          let state;
+          if (typeof b.approved === 'boolean') {
+            if (!checkpointer) {
+              return sendJson(res, 400, {
+                ok: false,
+                error: 'Cannot resume dev loop without persistent checkpointer',
+              });
+            }
+            state = await graph.invoke(
+              new Command({ resume: { approved: b.approved, note: String(b.note || '') } }),
+              config
+            );
+          } else {
+            const task = String(b.task || '').trim();
+            if (!task) return sendJson(res, 400, { ok: false, error: 'task is required' });
+            state = await graph.invoke(
+              {
+                task,
+                repo: String(b.repo || '').trim(),
+                confirmed: Boolean(b.confirmed),
+                maxRetries: Number.isFinite(Number(b.maxRetries)) ? Math.max(1, Math.min(3, Number(b.maxRetries))) : 2,
+                minEvalScore,
+              },
+              config
+            );
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            source: 'langgraph',
+            threadId,
+            interrupted: Boolean(state.__interrupt__),
+            interrupt: state.__interrupt__ || null,
+            status: state.status,
+            prAllowed: Boolean(state.prAllowed),
+            attempt: state.attempt || 0,
+            spec: state.spec || null,
+            auditResult: state.auditResult || null,
+            retryFeedback: state.retryFeedback || '',
+            error: state.error || null,
+          });
+        }
         return sendJson(res, 404, { ok: false, error: 'unknown /api/dev route' });
       })
       .catch((err) => sendJson(res, 400, { ok: false, error: `bad request: ${err.message}` }));
