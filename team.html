@@ -384,6 +384,10 @@
       <div class="tier" id="tier-specialists"></div>
 
       <div class="connector"></div>
+      <div class="tier-label">Tier 3c: OpenClaw Active Team (Scrum Master · 10 Verified Agents · Telegram Approval-Gated)</div>
+      <div class="tier" id="tier-openclaw"></div>
+
+      <div class="connector"></div>
       <div class="tier-label">Tier 4: Executors &amp; Sandboxes (Agent Runs)</div>
       <div class="tier" id="tier-exec"></div>
 
@@ -414,6 +418,7 @@
     <div class="err" id="err" hidden></div>
   </main>
 
+  <script src="/openclaw-roster.js"></script>
   <script>
     const REFRESH_MS = 30000;
     let currentSelectedNodeId = 'operator';
@@ -424,6 +429,7 @@
       { id: 'openclaw-gw', icon: '🦁', title: 'OpenClaw Gateway', mode: 'MCP router · Stdio/TCP gateway', tier: 'autonomous' }
     ];
     const ROLES = [
+      { id: 'scrum',     icon: '📋', title: 'Fuzzy Scrum Master', owns: '3h Kanban review (09:00–21:00 IST), proposes moves & team assignments via Telegram', tier: 'copilot' },
       { id: 'bizdev',    icon: '💰', title: 'Revenue & Deals',   owns: 'Client RFPs, SOW drafting, scope estimation, pricing', tier: 'copilot' },
       { id: 'marketing', icon: '📢', title: 'DevRel & Marketing', owns: 'Technical teardowns, proof-of-work case studies, distribution', tier: 'autonomous' },
       { id: 'tech',      icon: '💻', title: 'Tech Lead',          owns: 'Code, refactors, architecture', tier: 'autonomous' },
@@ -599,6 +605,16 @@
       const ppState = svc.paperclip ? svcState(svc.paperclip) : ['', 'no telemetry'];
       mDeals.append(podMember('paperclip', '🖇️', 'Paperclip (PMO)', 'Workforce & budget policy limiter', ppState[0], ppState[1], 'autonomous'));
 
+      const ocRoster = window.OPENCLAW_SCRUM_ROSTER;
+      const ocOnline = svcState(svc.openclaw);
+      if (ocRoster) {
+        const sm = ocRoster.scrumMaster;
+        mDeals.append(podMember(sm.nodeId, sm.icon, sm.name, 'OpenClaw product-scrum · 3h review · Telegram gate', ocOnline[0], ocOnline[1] === 'online' ? 'scheduled (3h)' : ocOnline[1], 'copilot'));
+        ocRoster.agents.filter(a => a.pod === 'deals').forEach(a => {
+          mDeals.append(podMember('oc-' + a.id, a.icon, a.name, 'OpenClaw ' + a.id + ' · ' + ocRoster.model, ocOnline[0], 'ready (approval)', 'copilot'));
+        });
+      }
+
       // ── Pod 2: Delivery Engine Members ──
       const mEngine = document.getElementById('pod-engine-members');
       mEngine.replaceChildren();
@@ -630,6 +646,12 @@
       }
       mEngine.append(podMember('openhands', '👐', 'OpenHands Sandbox', 'Docker Workspace Container (:8000)', ohSt[0], ohSt[1], 'autonomous'));
 
+      if (ocRoster) {
+        ocRoster.agents.filter(a => a.pod === 'engine').forEach(a => {
+          mEngine.append(podMember('oc-' + a.id, a.icon, a.name, 'OpenClaw ' + a.id + ' · ' + ocRoster.model, ocOnline[0], 'ready (approval)', 'copilot'));
+        });
+      }
+
       // ── Pod 3: Sovereign Trust Members ──
       const mTrust = document.getElementById('pod-trust-members');
       mTrust.replaceChildren();
@@ -644,6 +666,12 @@
 
       const ocSt = svcState(svc.openclaw);
       mTrust.append(podMember('openclaw-gw', '🦁', 'OpenClaw Gateway', 'MCP Tool Security Router (:18789)', ocSt[0], ocSt[1], 'autonomous'));
+
+      if (ocRoster) {
+        ocRoster.agents.filter(a => a.pod === 'trust').forEach(a => {
+          mTrust.append(podMember('oc-' + a.id, a.icon, a.name, 'OpenClaw ' + a.id + ' · ' + ocRoster.model, ocSt[0], 'ready (approval)', 'copilot'));
+        });
+      }
     }
 
     // Tier 3b: one node per agency-agents division, with how many of its
@@ -676,9 +704,44 @@
       });
     }
 
+    function renderOpenClawRoster(svc) {
+      const ocRoster = window.OPENCLAW_SCRUM_ROSTER;
+      const tier = document.getElementById('tier-openclaw');
+      if (!tier || !ocRoster) return;
+      tier.replaceChildren();
+      const ocSt = svcState(svc.openclaw);
+
+      const sm = ocRoster.scrumMaster;
+      tier.append(node(sm.nodeId, sm.icon + ' ' + sm.name, sm.id + ' · ' + ocRoster.cadence, ocSt[0], ocSt[1] === 'online' ? 'scheduled' : ocSt[1], ' lead'));
+      details[sm.nodeId] = [
+        ['Decision Rights', '🟡 Shared (Co-Pilot — Telegram approval required before any move or dispatch)'],
+        ['OpenClaw Agent ID', sm.id],
+        ['Model', ocRoster.model + ' (fallbacks: ' + ocRoster.fallbacks.join(', ') + ')'],
+        ['Cadence', ocRoster.cadence],
+        ['Approval Channel', ocRoster.approvalChannel],
+        ['Code PR Alternative', ocRoster.codePipeline],
+        ['Owns', sm.role]
+      ];
+
+      ocRoster.agents.forEach(a => {
+        const nid = 'oc-' + a.id;
+        tier.append(node(nid, a.icon + ' ' + a.name, 'OpenClaw ' + a.id + ' · ' + ocRoster.model, ocSt[0], 'ready'));
+        details[nid] = [
+          ['Decision Rights', '🟡 Shared (Co-Pilot — dispatched only after Telegram approval)'],
+          ['OpenClaw Agent ID', a.id],
+          ['Outcome Pod', a.pod === 'deals' ? 'Pod 1: Client Solutions & Deal Flow' : (a.pod === 'trust' ? 'Pod 3: Sovereign Trust & AppSec' : 'Pod 2: Delivery Engine')],
+          ['Model', ocRoster.model],
+          ['Owns', a.role],
+          ['Handoff', 'Scrum Master (product-scrum) proposes → Telegram approve → kanban-scrum.mjs apply'],
+          ['Code PR Alternative', ocRoster.codePipeline]
+        ];
+      });
+    }
+
     function renderHierarchy(tel, runs, people, runsSource, catalog, localRuns) {
       renderPeople(people);
       renderSpecialists(catalog, localRuns);
+      renderOpenClawRoster((tel && tel.services) || {});
       const svc = tel.services || {};
       const roles = tel.agentStats || {};
       const ollama = svcState(svc.ollama);
@@ -700,13 +763,14 @@
       const rt = document.getElementById('tier-roles'); rt.replaceChildren();
       ROLES.forEach(r => {
         const st = roleState(roles[r.id]);
-        rt.append(node(r.id, r.icon + ' ' + r.title, '🦙 gemma3:4b', st[0], st[1]));
+        const isScrum = r.id === 'scrum';
+        rt.append(node(r.id, r.icon + ' ' + r.title, isScrum ? 'OpenClaw · gpt-5.6-luna' : '🦙 gemma3:4b', st[0], isScrum ? '3h review' : st[1]));
         const s = roles[r.id] || {};
         details[r.id] = [
           ['Decision Rights', r.tier === 'copilot' ? '🟡 Shared (Co-Pilot)' : '🟢 Autonomous (Agent-Led)'],
-          ['Outcome Pod', ['bizdev', 'cfo', 'marketing'].includes(r.id) ? 'Pod 1: Client Solutions & Deal Flow' : (r.id === 'sec' || r.id === 'qa' ? 'Pod 3: Sovereign Trust & AppSec' : 'Pod 2: Autonomous Delivery Engine')],
+          ['Outcome Pod', ['bizdev', 'cfo', 'marketing', 'scrum'].includes(r.id) ? 'Pod 1: Client Solutions & Deal Flow' : (r.id === 'sec' || r.id === 'qa' ? 'Pod 3: Sovereign Trust & AppSec' : 'Pod 2: Autonomous Delivery Engine')],
           ['Owns', r.owns],
-          ['Model', 'Ollama gemma3:4b (persona system prompt)'],
+          ['Model', isScrum ? 'openai/gpt-5.6-luna (OpenClaw product-scrum)' : 'Ollama gemma3:4b (persona system prompt)'],
           ['Conversations', String(s.conversations || 0)],
           ['Completed', String(s.completed || 0)],
           ['Last active', ago(s.lastActive)]
@@ -781,9 +845,12 @@
       details['openclaw-gw'] = [
         ['Decision Rights', '🟢 Autonomous Tool & MCP Router'],
         ['Outcome Pod', 'Pod 3: Sovereign Trust & AppSec'],
-        ['Role', 'Omni-channel Gateway & MCP Tool Router'],
+        ['Role', 'Omni-channel Gateway, Scrum Master Scheduler & MCP Tool Router'],
         ['Endpoint', 'http://127.0.0.1:18789'],
-        ['Tools', '16 registered MCP tool schemas (Ast-grep, bash, git, patch)'],
+        ['Primary Model', (window.OPENCLAW_SCRUM_ROSTER && window.OPENCLAW_SCRUM_ROSTER.model) || 'openai/gpt-5.6-luna'],
+        ['Scrum Master', 'product-scrum · Every 3h (09:00–21:00 IST) · Telegram approval'],
+        ['Active Team', '10 verified agents (bug-hunter, code-reviewer, security-hardener, +7)'],
+        ['IssuePoller Repos', 'tnmurthy/fuzzy-octo-eureka, tnmurthy/c2c'],
         ['Status', oclawState[1]],
         ['Protocol', 'Stdio / TCP / SSE bridge']
       ];
@@ -810,7 +877,7 @@
       if (id === 'operator') {
         badgeEl.className = 'decision-badge sovereign';
         badgeEl.textContent = '🔴 Sovereign (Human Veto)';
-      } else if (['po', 'bizdev', 'cfo'].includes(id)) {
+      } else if (['po', 'bizdev', 'cfo', 'scrum'].includes(id) || id.startsWith('oc-')) {
         badgeEl.className = 'decision-badge copilot';
         badgeEl.textContent = '🟡 Shared (Co-Pilot Gate)';
       } else {

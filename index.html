@@ -34,7 +34,7 @@
                 <li class="nav-item active"><button type="button" class="nav-link" id="id-nav-dashboard" onclick="switchTab('dashboard')" data-tooltip="Overview of local AI stack, host telemetry, and service health" data-tooltip-pos="right">⚙️ Overview</button></li>
                 <li class="nav-item"><button type="button" class="nav-link" id="id-nav-kanban" onclick="switchTab('kanban')" data-tooltip="Human backlog &amp; pipeline linked to live agent runs via taskId" data-tooltip-pos="right">📌 Kanban Board</button></li>
                 <li class="nav-item"><button type="button" class="nav-link" id="id-nav-runs" onclick="switchTab('runs')" data-tooltip="Inspect active and completed autonomous agent executions &amp; stdout logs" data-tooltip-pos="right">🧭 Agent Runs</button></li>
-                <li class="nav-item"><button type="button" class="nav-link" id="id-nav-agents" onclick="switchTab('agents')" data-tooltip="Chat with PO, BizDev, Marketing, CFO, Dev, QA, and Mantis personas" data-tooltip-pos="right">👥 Team Chat</button></li>
+                <li class="nav-item"><button type="button" class="nav-link" id="id-nav-agents" onclick="switchTab('agents')" data-tooltip="Chat with PO, Scrum Master, OpenClaw 10-agent team, BizDev, Marketing, CFO, Dev, QA, and Mantis" data-tooltip-pos="right">👥 Team Chat</button></li>
               </ul>
             </div>
 
@@ -463,6 +463,7 @@
                       <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:4px; font-weight:600;">Assigned Lead</label>
                       <select id="task-owner-select" style="width:100%; padding:9px 12px; background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; font-size:0.85rem;">
                         <option value="Tech Lead">💻 Tech Lead</option>
+                        <option value="Scrum Master">📋 Scrum Master (product-scrum)</option>
                         <option value="Mantis Sec">🛡️ Mantis Sec Lead</option>
                         <option value="QA Lead">🧪 QA Lead</option>
                         <option value="BizDev / CFO">💰 BizDev / CFO</option>
@@ -564,6 +565,15 @@
                   <div class="agent-desc">Orchestrates business strategy, maintains backlog, and coordinates subagents.</div>
                 </div>
 
+                <div class="agent-card" onclick="selectAgent('scrum')" style="border-color: #38bdf8;" data-tooltip="Every 3h (09:00–21:00 IST) Kanban review and OpenClaw team assignments via Telegram approval">
+                  <div class="agent-card-header">
+                    <div class="agent-name">📋 Fuzzy Scrum Master</div>
+                    <div class="agent-badge active">3h Cron</div>
+                  </div>
+                  <div class="agent-role">OpenClaw `product-scrum` · gpt-5.6-luna</div>
+                  <div class="agent-desc">Reviews live Kanban, proposes moves &amp; team assignments on Telegram before acting.</div>
+                </div>
+
                 <div class="agent-card" onclick="selectAgent('bizdev')" data-tooltip="Evaluate client RFPs, draft commercial proposals, and structure milestone pricing with Vikram Patel">
                   <div class="agent-card-header">
                     <div class="agent-name">💼 Vikram Patel</div>
@@ -653,6 +663,8 @@
                   <div class="agent-role">Containerized Agent Canvas Workspace</div>
                   <div class="agent-desc">Docker sandbox on 127.0.0.1:3000 with an interactive agent workspace.</div>
                 </div>
+
+                <div id="id-openclaw-team-roster" style="display:flex; flex-direction:column; gap:10px; margin-top:8px;"></div>
 
               </div>
 
@@ -1293,6 +1305,7 @@
       <!-- Toast Notification Container -->
       <div id="toast-container" class="toast-container"></div>
 
+      <script src="/openclaw-roster.js"></script>
       <script src="dashboard.js?v=20261108_macstudio"></script>
       <script src="ops-inbox.js"></script>
       <script src="/ops-ticker.js"></script>

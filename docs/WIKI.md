@@ -90,7 +90,7 @@ In the **🧭 Agent Runs** tab, use the Quick Dispatch form to assign real engin
 | :--- | :--- | :--- |
 | **📌 Kanban Board** | `/` (Tab: Kanban) | Real-time task board synced bi-directionally with `TASKS.md`. |
 | **👐 OpenHands Canvas** | `127.0.0.1:3000` (via `canvas.mytestbed.tech`) | Visual coding sandbox, interactive terminal, and browser preview. |
-| **🗂️ Team Org Chart** | [`/team.html`](/team.html) | 5-Tier hierarchy showing live status dots and runtime toolchains. |
+| **🗂️ Team Org Chart** | [`/team.html`](/team.html) | 5-Tier hierarchy + Tier 3c OpenClaw active team (Scrum Master `product-scrum` + 10 verified agents on `openai/gpt-5.6-luna`, Telegram approval-gated). |
 | **🛡️ Patrol Watchdog** | [`/api/patrol/status`](/api/patrol/status) | PM2 Process #7 running 6h Mantis AppSec sweeps and Mon 09:00 IST digests. |
 | **💼 Client Portal** | [`/invoicing.html`](/invoicing.html) | Cryptographic milestone audit hashes (`SHA256:...`) and printable PDF invoices. |
 | **💰 Costing Portal** | [`/costing.html`](/costing.html) | M5 Max power draw (~68W), token ledger, and interactive margin calculator. |

@@ -17,6 +17,13 @@
     Role: High-level product strategy, backlog management, and orchestration of engineering and QA subagents to deliver robust local AI systems.`,
         task: "Directing the overall workspace restructuring and handshake verification."
       },
+      scrum: {
+        title: "📋 Fuzzy Scrum Master (product-scrum)",
+        role: "Dedicated OpenClaw Scrum Master (openai/gpt-5.6-luna). Reviews the live Kanban board every 3 hours (09:00–21:00 IST), surfaces stale/unlinked runs, and proposes card moves or OpenClaw team assignments on Telegram before acting. Code PRs route through IssuePoller (agent:ready issues).",
+        prompt: `You are Fuzzy Scrum Master (product-scrum) for fuzzy-octo-eureka.
+    Review live Kanban items via kanban-scrum.mjs snapshot, never mutate cards or dispatch team agents without Telegram approval, and propose up to 3 high-signal move/assign actions per check.`,
+        task: "Scheduled every 3h (09:00–21:00 IST) · Telegram approval gate active (kanban-scrum.mjs)."
+      },
       bizdev: {
         title: "💰 Revenue & Client Deals Lead",
         role: "Responsible for client RFP ingestion, Statement of Work (SOW) drafting, project milestone pricing, and client onboarding into isolated tenant partitions.",
@@ -96,6 +103,48 @@
         task: "OpenHands workspace: http://127.0.0.1:3000 (docker/openhands.compose.yml)."
       }
     };
+
+    function renderOpenClawTeamRosterInChat() {
+      const oc = window.OPENCLAW_SCRUM_ROSTER;
+      const mount = document.getElementById('id-openclaw-team-roster');
+      if (!oc || !mount) return;
+      mount.replaceChildren();
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-text-muted); padding:8px 4px 2px; border-top:1px solid var(--border-color);';
+      hdr.textContent = `OpenClaw Active Team (${oc.agents.length} · ${oc.model} · Telegram-Gated)`;
+      mount.append(hdr);
+      oc.agents.forEach((a) => {
+        const key = 'oc-' + a.id;
+        agentProfiles[key] = {
+          title: `${a.icon} ${a.name} (${a.id})`,
+          role: `${a.role}. Managed by Fuzzy Scrum Master (product-scrum) on ${oc.model}. Dispatched only after Telegram approval; for code PRs, create a GitHub issue labeled agent:ready so IssuePoller uses an isolated worktree + eval gate.`,
+          prompt: `OpenClaw agent "${a.id}" (${oc.model})\nPod: ${a.pod}\nScope: ${a.role}\nHandoff: ${oc.approvalChannel}`,
+          task: `Ready via Scrum Master (${oc.cadence}) · ${oc.watchedRepos.join(', ')}`
+        };
+        const card = document.createElement('div');
+        card.className = 'agent-card';
+        card.setAttribute('data-tooltip', `${a.role} (OpenClaw ${a.id})`);
+        card.addEventListener('click', () => selectAgent(key));
+        const header = document.createElement('div');
+        header.className = 'agent-card-header';
+        const nm = document.createElement('div');
+        nm.className = 'agent-name';
+        nm.textContent = `${a.icon} ${a.name}`;
+        const badge = document.createElement('div');
+        badge.className = 'agent-badge idle';
+        badge.textContent = a.id;
+        header.append(nm, badge);
+        const roleEl = document.createElement('div');
+        roleEl.className = 'agent-role';
+        roleEl.textContent = `OpenClaw · ${oc.model} · ${a.pod}`;
+        const descEl = document.createElement('div');
+        descEl.className = 'agent-desc';
+        descEl.textContent = a.role;
+        card.append(header, roleEl, descEl);
+        mount.append(card);
+      });
+    }
+    document.addEventListener('DOMContentLoaded', renderOpenClawTeamRosterInChat);
 
     // Session badge per agent status (computed by agent-stats.ps1). There is
     // deliberately no mock fallback: invented numbers on a monitoring panel

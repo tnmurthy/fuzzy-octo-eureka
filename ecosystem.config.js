@@ -71,7 +71,10 @@ module.exports = {
       name: 'IssuePoller',
       script: path.join(ROOT, 'orchestration', 'issue-poller.js'),
       max_memory_restart: '256M',
-      env: { DASHBOARD_URL: 'http://127.0.0.1:8787' },
+      env: {
+        DASHBOARD_URL: 'http://127.0.0.1:8787',
+        POLLER_REPOS: 'tnmurthy/fuzzy-octo-eureka=/Users/arunachala/tt-ai-stack/01_projects/active/fuzzy-octo-eureka,tnmurthy/c2c=/Users/arunachala/tt-ai-stack/01_projects/active/c2c',
+      },
     },
     {
       // canvas.mytestbed.tech -> tunnel -> here -> OpenHands on 127.0.0.1:3000.
