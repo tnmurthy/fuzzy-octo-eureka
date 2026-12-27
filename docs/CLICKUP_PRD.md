@@ -29,11 +29,12 @@ Engineering, Academy Delivery, Nipuna FinTech, and Customer Projects are tracked
 
 ### 4. Scope
 - **In scope (Team portal `:8787` only):**
-  - 7 active ClickUp lists in workspace **Ramana (`90161410386`) / `Drisyon_BOV`**:
-    - `01 Product Engineering`: `Engineering Projects` (`901617573356`), `Ghar3D Studio (cautious-ghar)` (`1301230000002597`)
-    - `01 Nipuna`: `AI Agents in FinTech` (`901617630463`)
-    - `06 Customer Projects`: `BBAT - Indian Railways Kiosk & Portal` (`901617658283`)
-    - `02 Academy Delivery`: `Curriculum Tracks` (`901617573370`), `Cohorts` (`901617573380`), `Cyber Cohort 01 – GTM (Nov 2026)` (`1301230000004575`)
+  - 10 active ClickUp lists in workspace **Ramana (`90161410386`)**:
+    - `Team Space` (`90165921929`): `Post-Incorporation Setup` (`901612712071`), `Company Name Registration` (`901612712072`), `Get Started with ClickUp` (`901612712075`)
+    - `Drisyon_BOV` / `01 Product Engineering`: `Engineering Projects` (`901617573356`), `Ghar3D Studio (cautious-ghar)` (`1301230000002597`)
+    - `Drisyon_BOV` / `01 Nipuna`: `AI Agents in FinTech` (`901617630463`)
+    - `Drisyon_BOV` / `06 Customer Projects`: `BBAT - Indian Railways Kiosk & Portal` (`901617658283`)
+    - `Drisyon_BOV` / `02 Academy Delivery`: `Curriculum Tracks` (`901617573370`), `Cohorts` (`901617573380`), `Cyber Cohort 01 – GTM (Nov 2026)` (`1301230000004575`)
   - Two-way status sync across the 6-stage Kanban pipeline (`intake`, `planning`, `in_execution`, `verification`, `human_review`, `done`).
   - Sync of **priorities**, **due dates**, and **subtasks** (with parent references and priority/due-date sorting).
   - Tag-driven dispatch queue (`agent:ready`) with author allowlist, optional LangGraph triage, eval gate, and ClickUp comment/status writeback.
@@ -72,7 +73,7 @@ Engineering, Academy Delivery, Nipuna FinTech, and Customer Projects are tracked
 | Kanban ID collisions across stores | `cu-<clickupId>` prefix separates ClickUp cards from Supabase UUIDs and `TASK-*` IDs |
 
 ### 8. Acceptance criteria
-- `GET /api/clickup/status` reports `enabled: true`, 7 configured lists, and `errors: []`.
+- `GET /api/clickup/status` reports `enabled: true`, 10 configured lists, and `errors: []`.
 - `GET /api/tasks` merges `cu-*` cards including `priority`, `dueDate`, and `parentId`/`isSubtask` when present.
 - `POST /api/clickup/docs/sync` ingests non-empty ClickUp Docs v3 pages and reports `unchanged` on an immediate second run.
 - `GET /api/clickup/tasks/cu-<id>`, `POST .../comment`, and `POST .../tag` enforce validation, allowlists, audit logging, and Team-portal scoping.

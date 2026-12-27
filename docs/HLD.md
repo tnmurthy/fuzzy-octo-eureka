@@ -33,7 +33,7 @@ flowchart LR
 
     subgraph Shared["Shared Services"]
         GH["GitHub<br/>issues, branches, PRs"]
-        CU["ClickUp API v2/v3<br/>7 Drisyon_BOV lists + Docs"]
+        CU["ClickUp API v2/v3<br/>10 lists (Team Space + Drisyon_BOV) + Docs"]
         SB[("Supabase - Talia Project<br/>arunachala_* tables")]
         CF["Cloudflare Tunnels<br/>team.mytestbed.tech<br/>drisyon.mytestbed.tech"]
     end

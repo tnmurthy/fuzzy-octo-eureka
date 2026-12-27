@@ -297,7 +297,7 @@ Margin Audit (cfo: ~99.7% delivery margin)
 | **📊 Finance Controller (`cfo`)** | Margin & Unit Economics | `"Audit token consumption for client project alpha and calculate gross profit margin vs invoice amount."` | Profitability ledger showing token burn vs revenue (target: > 85% gross margin). |
 | **🛠️ DevOps (`infra`)** | Process & Ingress Ops | `"Check PM2 process health, verify Ollama Metal latency, and ensure Cloudflare tunnel routes both domains."` | PM2 status dump + latency histogram + tunnel ingress table. |
 | **👐 OpenHands** | Visual UI / Sandboxed Build | `"Build an interactive telemetry widget in the Canvas sandbox and preview on port 3000."` | Live preview in OpenHands Canvas + exportable frontend bundle. |
-| **📋 ClickUp Bridge (`ClickUpPoller`)** | External Task & Doc Sync (`:8787`) | Tag a ClickUp task `agent:ready` (or call `/api/clickup/tasks/cu-<id>/tag` after Telegram approval) | Two-way status sync across 7 `Drisyon_BOV` lists (with priorities, due dates, subtasks), isolated dispatch, comment writeback, and Docs v3 → memory sync. |
+| **📋 ClickUp Bridge (`ClickUpPoller`)** | External Task & Doc Sync (`:8787`) | Tag a ClickUp task `agent:ready` (or call `/api/clickup/tasks/cu-<id>/tag` after Telegram approval) | Two-way status sync across 10 lists (`Team Space` + `Drisyon_BOV`, with priorities, due dates, subtasks), Kanban filters/badges, isolated dispatch, comment writeback, and Docs v3 → memory sync. |
 
 ---
 

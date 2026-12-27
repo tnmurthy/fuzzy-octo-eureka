@@ -342,14 +342,37 @@
             <section class="header-panel">
               <div class="header-title">
                 <h2>Autonomous Agency Delivery Pipeline</h2>
-                <p>6-Stage Autonomous Execution &amp; Three-Tier Decision Rights Governance parsed from <code>TASKS.md</code>.</p>
+                <p>6-Stage Autonomous Execution synced two-way with ClickUp (<code>Team Space</code> &amp; <code>Drisyon_BOV</code>), Supabase / <code>TASKS.md</code>, and live agent runs.</p>
               </div>
-              <div class="action-group" style="display: flex; gap: 8px;">
+              <div class="action-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a class="btn btn-secondary" href="https://app.clickup.com/90161410386/v/s/90165921929" target="_blank" rel="noopener" style="text-decoration:none;">↗ Team Space</a>
+                <button class="btn btn-secondary" id="btn-sync-clickup" onclick="syncClickUpNow()">↻ Sync ClickUp</button>
+                <button class="btn btn-secondary" id="btn-sync-clickup-docs" onclick="syncClickUpDocsNow()">📚 Sync Docs</button>
                 <button class="btn btn-secondary" onclick="openAuditModal()">📜 Audit Trail</button>
                 <button class="btn btn-primary" onclick="openAddTaskModal()">➕ New Task</button>
                 <button class="btn btn-secondary" onclick="loadKanbanTasks()">🔄 Refresh</button>
               </div>
             </section>
+
+            <div class="kanban-toolbar" id="id-kanban-toolbar">
+              <div class="kanban-filter-pills">
+                <button type="button" class="kanban-filter-pill active" data-source-filter="all" onclick="setKanbanFilter('source', 'all')">All</button>
+                <button type="button" class="kanban-filter-pill" data-source-filter="clickup" onclick="setKanbanFilter('source', 'clickup')">ClickUp</button>
+                <button type="button" class="kanban-filter-pill" data-source-filter="local" onclick="setKanbanFilter('source', 'local')">Local / Team</button>
+                <button type="button" class="kanban-filter-pill" data-source-filter="live" onclick="setKanbanFilter('source', 'live')">Live Runs</button>
+                <select class="kanban-filter-select" id="id-kanban-list-filter" onchange="setKanbanFilter('list', this.value)" title="Filter by ClickUp list or project">
+                  <option value="all">All lists / projects</option>
+                </select>
+                <select class="kanban-filter-select" id="id-kanban-priority-filter" onchange="setKanbanFilter('priority', this.value)" title="Filter by priority or due date">
+                  <option value="all">All priorities</option>
+                  <option value="urgent">Urgent only</option>
+                  <option value="high">Urgent + High</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="agent_ready">Tagged agent:ready</option>
+                </select>
+              </div>
+              <div id="id-clickup-status-chip" style="font-size:0.74rem; color:var(--color-text-muted);">ClickUp: checking…</div>
+            </div>
 
             <section class="kanban-board">
               <!-- Stage 1: Intake & Triage -->
@@ -450,6 +473,24 @@
                   <div>
                     <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:4px; font-weight:600;">Task Directive / Title</label>
                     <input type="text" id="task-title-input" placeholder="e.g. Audit API authentication boundaries & verify ReBAC" style="width:100%; padding:9px 12px; background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; font-size:0.85rem;" required />
+                  </div>
+                  <div style="display:flex; gap:10px;">
+                    <div style="flex:1;">
+                      <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:4px; font-weight:600;">Destination</label>
+                      <select id="task-destination-select" style="width:100%; padding:9px 12px; background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; font-size:0.85rem;">
+                        <option value="default" selected>Team Board / TASKS.md</option>
+                        <option value="clickup:901617573356">ClickUp · Engineering Projects</option>
+                        <option value="clickup:1301230000002597">ClickUp · Ghar3D Studio</option>
+                        <option value="clickup:901617630463">ClickUp · AI Agents in FinTech</option>
+                        <option value="clickup:901617658283">ClickUp · BBAT - Indian Railways</option>
+                        <option value="clickup:901612712071">ClickUp · Team Space / Post-Incorporation Setup</option>
+                        <option value="clickup:901612712072">ClickUp · Team Space / Company Name Registration</option>
+                        <option value="clickup:901612712075">ClickUp · Team Space / Get Started with ClickUp</option>
+                        <option value="clickup:901617573370">ClickUp · Curriculum Tracks</option>
+                        <option value="clickup:901617573380">ClickUp · Cohorts</option>
+                        <option value="clickup:1301230000004575">ClickUp · Cyber Cohort 01 – GTM</option>
+                      </select>
+                    </div>
                   </div>
                   <div style="display:flex; gap:10px;">
                     <div style="flex:1;">

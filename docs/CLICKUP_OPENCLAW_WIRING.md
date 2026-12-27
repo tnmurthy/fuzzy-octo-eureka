@@ -1,6 +1,6 @@
 # ClickUp ↔ OpenClaw Wiring Contract
 
-Loopback-only integration contract connecting **ClickUp** (7 default lists across `01 Product Engineering`, `01 Nipuna`, `06 Customer Projects`, and `02 Academy Delivery`), **OpenClaw** (`product-scrum` + 10-agent team on `:18789`), and **`ClickUpPoller`** (`/api/dispatch/run`).
+Loopback-only integration contract connecting **ClickUp** (10 default lists across `Team Space 90165921929`, `01 Product Engineering`, `01 Nipuna`, `06 Customer Projects`, and `02 Academy Delivery`), **OpenClaw** (`product-scrum` + 10-agent team on `:18789`), and **`ClickUpPoller`** (`/api/dispatch/run`).
 
 Requirements: [`CLICKUP_PRD.md`](CLICKUP_PRD.md) · [`FRD.md`](FRD.md#31b-work-intake--sync-clickup-bridge-arunachaladashboard-8787-only).
 

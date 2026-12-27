@@ -987,6 +987,120 @@ canvas {
   gap: 4px;
 }
 
+.kanban-card.clickup-card {
+  border-left: 3px solid #a855f7;
+}
+
+.kanban-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.kanban-filter-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kanban-filter-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kanban-filter-pill.active {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: rgba(168, 85, 247, 0.6);
+  color: #e9d5ff;
+}
+
+.kanban-filter-select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: #0f172a;
+  color: var(--color-text-main);
+  font-size: 0.74rem;
+}
+
+.kanban-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.cu-chip {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--color-text-muted);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cu-chip.source {
+  border-color: rgba(168, 85, 247, 0.5);
+  color: #d8b4fe;
+  background: rgba(168, 85, 247, 0.14);
+  text-transform: uppercase;
+}
+
+.cu-chip.priority-urgent {
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.cu-chip.priority-high {
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.cu-chip.priority-normal {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.cu-chip.priority-low {
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.cu-chip.overdue {
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.cu-chip.tag-agent {
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.cu-chip.subtask {
+  border-color: rgba(99, 102, 241, 0.45);
+  color: #c7d2fe;
+}
+
 /* Agent Communicator Chat Interface */
 .agent-chat-wrapper {
   margin-top: 14px;

@@ -22,9 +22,9 @@ const {
   syncClickUpDocsToMemory,
 } = require('./clickup-sync');
 
-test('parseListIds falls back to the 7 default lists', () => {
+test('parseListIds falls back to the 10 default lists', () => {
   assert.equal(parseListIds('').length, DEFAULT_LISTS.length);
-  assert.equal(parseListIds('').length, 7);
+  assert.equal(parseListIds('').length, 10);
   assert.deepEqual(parseListIds('123, 456'), ['123', '456']);
 });
 

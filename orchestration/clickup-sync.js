@@ -7,8 +7,8 @@ const path = require('path');
 const { readJson, writeJsonAtomic } = require('../lib/json-store');
 
 // Default lists selected for ArunachalaDashboard (:8787):
-// 01 Product Engineering + 02 Academy Delivery + 01 Nipuna (AI Agents in FinTech)
-// + 06 Customer Projects (BBAT - Indian Railways) in workspace "Ramana" / Drisyon_BOV.
+// Workspace "Ramana" (90161410386) -> Team Space (90165921929) +
+// Drisyon_BOV (01 Product Engineering, 01 Nipuna, 06 Customer Projects, 02 Academy Delivery).
 const DEFAULT_LISTS = [
   { id: '901617573356', name: 'Engineering Projects', folder: '01 Product Engineering' },
   {
@@ -29,6 +29,9 @@ const DEFAULT_LISTS = [
     name: 'Cyber Cohort 01 – GTM (Nov 2026)',
     folder: '02 Academy Delivery',
   },
+  { id: '901612712071', name: 'Post-Incorporation Setup', folder: 'Team Space' },
+  { id: '901612712072', name: 'Company Name Registration', folder: 'Team Space' },
+  { id: '901612712075', name: 'Get Started with ClickUp', folder: 'Team Space' },
 ];
 
 const DEFAULT_WORKSPACE_ID = '90161410386';

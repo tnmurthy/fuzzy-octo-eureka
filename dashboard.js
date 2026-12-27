@@ -382,20 +382,29 @@
       const status = stageSelect ? stageSelect.value : 'intake';
       const decision = decisionSelect ? decisionSelect.value : 'autonomous';
 
+      const destSelect = document.getElementById('task-destination-select');
+      const destination = destSelect ? destSelect.value : 'default';
+
       if (!title) {
         showToast('Task title is required', 'error', '⚠️');
         return;
       }
 
+      const payload = { title, project, owner, status, decision };
+      if (destination && destination.startsWith('clickup:')) {
+        payload.source = 'clickup';
+        payload.clickupListId = destination.slice('clickup:'.length);
+      }
+
       fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, project, owner, status, decision })
+        body: JSON.stringify(payload)
       })
         .then(res => res.json())
         .then(data => {
           if (data.ok) {
-            showToast(`Task created in ${status}`, 'success', '✅');
+            showToast(`Task created in ${data.source === 'clickup' ? 'ClickUp' : status}`, 'success', '✅');
             closeAddTaskModal();
             if (titleInput) titleInput.value = '';
             loadKanbanTasks();
@@ -489,11 +498,137 @@
       }
     });
 
+    let lastKanbanPayload = null;
+    const kanbanFilters = { source: 'all', list: 'all', priority: 'all' };
+
+    function setKanbanFilter(kind, value) {
+      kanbanFilters[kind] = value || 'all';
+      if (kind === 'source') {
+        document.querySelectorAll('[data-source-filter]').forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-source-filter') === kanbanFilters.source);
+        });
+      }
+      if (lastKanbanPayload) {
+        renderKanban(
+          lastKanbanPayload.columns,
+          lastKanbanPayload.unlinkedRuns || [],
+          lastKanbanPayload.orphanStats || null,
+          lastKanbanPayload.source || ''
+        );
+      }
+    }
+
+    function loadClickUpStatusChip() {
+      const chip = document.getElementById('id-clickup-status-chip');
+      if (!chip) return;
+      fetch('/api/clickup/status')
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          if (!d || !d.enabled) {
+            chip.textContent = 'ClickUp: not enabled';
+            return;
+          }
+          const when = d.syncedAt ? new Date(d.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never';
+          chip.innerHTML = `<span style="color:#d8b4fe; font-weight:600;">ClickUp:</span> ${d.count} tasks · ${d.lists ? d.lists.length : 0} lists · synced ${escapeHtml(when)}${d.errors && d.errors.length ? ` · <span style="color:#f87171;">${d.errors.length} err</span>` : ''}`;
+        })
+        .catch(() => {
+          chip.textContent = 'ClickUp: unavailable';
+        });
+    }
+
+    function syncClickUpNow() {
+      const btn = document.getElementById('btn-sync-clickup');
+      if (btn) btn.disabled = true;
+      fetch('/api/clickup/sync', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.ok) {
+            showToast(`ClickUp synced: ${d.count} tasks across ${(d.lists || []).length} lists`, 'success', '↻');
+            loadKanbanTasks();
+          } else {
+            showToast(`ClickUp sync failed: ${(d && d.error) || 'error'}`, 'error', '⚠️');
+          }
+        })
+        .catch(e => showToast(`ClickUp sync error: ${e.message}`, 'error', '⚠️'))
+        .finally(() => { if (btn) btn.disabled = false; });
+    }
+
+    function syncClickUpDocsNow() {
+      const btn = document.getElementById('btn-sync-clickup-docs');
+      if (btn) btn.disabled = true;
+      fetch('/api/clickup/docs/sync', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.ok) {
+            showToast(`Docs synced: ${d.added} added, ${d.updated} updated, ${d.unchanged} unchanged`, 'success', '📚');
+          } else {
+            showToast(`Docs sync failed: ${(d && d.error) || 'error'}`, 'error', '⚠️');
+          }
+        })
+        .catch(e => showToast(`Docs sync error: ${e.message}`, 'error', '⚠️'))
+        .finally(() => { if (btn) btn.disabled = false; });
+    }
+
+    function tagClickUpCard(taskId, tag, action = 'add') {
+      fetch(`/api/clickup/tasks/${encodeURIComponent(taskId)}/tag`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tag, action })
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.ok) {
+            showToast(`${action === 'add' ? 'Added' : 'Removed'} ${tag} on ${taskId}`, 'success', '🏷️');
+            loadKanbanTasks();
+          } else {
+            showToast(`Tag failed: ${(d && d.error) || 'error'}`, 'error', '⚠️');
+          }
+        })
+        .catch(e => showToast(`Tag error: ${e.message}`, 'error', '⚠️'));
+    }
+
+    function populateKanbanListFilter(columns) {
+      const sel = document.getElementById('id-kanban-list-filter');
+      if (!sel) return;
+      const projects = new Set();
+      ['intake', 'planning', 'in_execution', 'verification', 'human_review', 'done'].forEach(k => {
+        (columns[k] || []).forEach(item => {
+          if (item && item.project) projects.add(String(item.project));
+        });
+      });
+      const current = kanbanFilters.list;
+      const sorted = Array.from(projects).sort((a, b) => a.localeCompare(b));
+      sel.innerHTML = '<option value="all">All lists / projects</option>' +
+        sorted.map(p => `<option value="${escapeHtml(p)}"${p === current ? ' selected' : ''}>${escapeHtml(p)}</option>`).join('');
+    }
+
+    function cardMatchesKanbanFilters(item, todayIso) {
+      const isClickUp = item && item.source === 'clickup';
+      const isLive = item && item.synthetic === true;
+      if (kanbanFilters.source === 'clickup' && !isClickUp) return false;
+      if (kanbanFilters.source === 'local' && (isClickUp || isLive)) return false;
+      if (kanbanFilters.source === 'live' && !isLive) return false;
+      if (kanbanFilters.list !== 'all' && String(item.project || '') !== kanbanFilters.list) return false;
+      if (kanbanFilters.priority === 'urgent') {
+        if (!item.priority || item.priority.level !== 'urgent') return false;
+      } else if (kanbanFilters.priority === 'high') {
+        if (!item.priority || !['urgent', 'high'].includes(item.priority.level)) return false;
+      } else if (kanbanFilters.priority === 'overdue') {
+        if (!item.dueDate || String(item.dueDate) >= todayIso) return false;
+      } else if (kanbanFilters.priority === 'agent_ready') {
+        if (!Array.isArray(item.tags) || !item.tags.includes('agent:ready')) return false;
+      }
+      return true;
+    }
+
     function loadKanbanTasks() {
+      loadClickUpStatusChip();
       fetch('/api/tasks')
         .then(res => res.json())
         .then(data => {
           if (data && data.columns) {
+            lastKanbanPayload = data;
+            populateKanbanListFilter(data.columns);
             renderKanban(data.columns, data.unlinkedRuns || [], data.orphanStats || null, data.source || '');
           }
         })
@@ -504,6 +639,7 @@
 
     function renderKanban(columns, _unlinkedRuns = [], orphanStats = null, source = '') {
       if (!columns) return;
+      const todayIso = new Date().toISOString().slice(0, 10);
 
       const colsMap = [
         { key: 'intake', listId: 'id-kanban-intake', countId: 'id-intake-count' },
@@ -518,21 +654,22 @@
       colsMap.forEach(col => {
         const listEl = document.getElementById(col.listId);
         const countEl = document.getElementById(col.countId);
-        const items = columns[col.key] || [];
+        const items = (columns[col.key] || []).filter(item => cardMatchesKanbanFilters(item, todayIso));
 
         if (countEl) countEl.innerText = items.length;
         if (!listEl) return;
 
         listEl.innerHTML = '';
         if (items.length === 0) {
-          listEl.innerHTML = '<div style="font-size:0.75rem; color:#64748b; font-style:italic; padding:16px 8px; text-align:center;">No tasks in stage</div>';
+          listEl.innerHTML = '<div style="font-size:0.75rem; color:#64748b; font-style:italic; padding:16px 8px; text-align:center;">No matching tasks</div>';
           return;
         }
 
         items.forEach(item => {
           const card = document.createElement('div');
           const isSynthetic = item.synthetic === true;
-          card.className = 'kanban-card';
+          const isClickUp = item.source === 'clickup';
+          card.className = isClickUp ? 'kanban-card clickup-card' : 'kanban-card';
           if (isSynthetic) {
             card.style.borderStyle = 'dashed';
           } else {
@@ -555,13 +692,38 @@
 
           const sourceBadge = isSynthetic
             ? `<span style="font-size:0.62rem; font-weight:700; padding:1px 6px; border-radius:999px; border:1px solid rgba(56,189,248,0.4); color:#38bdf8; text-transform:uppercase;">${escapeHtml(item.source === 'eval-gate' ? 'Eval Gate' : item.source === 'approval' ? 'Approval' : item.source === 'issue' ? 'Queued Issue' : 'Live Run')}</span>`
-            : '';
+            : isClickUp
+              ? '<span class="cu-chip source">ClickUp</span>'
+              : '';
+
+          // Priority, due date, subtask, and workflow tag chips
+          const chips = [];
+          if (item.priority && item.priority.level) {
+            const lvl = String(item.priority.level).toLowerCase();
+            chips.push(`<span class="cu-chip priority-${escapeHtml(lvl)}">${escapeHtml(lvl.toUpperCase())}</span>`);
+          }
+          if (item.dueDate) {
+            const isOverdue = col.key !== 'done' && String(item.dueDate) < todayIso;
+            chips.push(`<span class="cu-chip${isOverdue ? ' overdue' : ''}">📅 ${escapeHtml(String(item.dueDate))}${isOverdue ? ' · overdue' : ''}</span>`);
+          }
+          if (item.isSubtask) {
+            chips.push('<span class="cu-chip subtask">↳ subtask</span>');
+          }
+          if (Array.isArray(item.tags)) {
+            item.tags.slice(0, 4).forEach(tag => {
+              const isAgentTag = /^(agent:|specialist:)/.test(tag);
+              chips.push(`<span class="cu-chip${isAgentTag ? ' tag-agent' : ''}">${escapeHtml(tag)}</span>`);
+            });
+          }
+          const chipsHtml = chips.length ? `<div class="kanban-chips">${chips.join('')}</div>` : '';
 
           // In-card quick actions
           let actionButtons = '';
           const safeTaskText = String(item.task || '').replace(/\\/g, '\\\\').replace(/"/g, '&quot;').replace(/'/g, "\\'");
-          const safeRepo = String(item.project || 'fuzzy-octo-eureka').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const dispatchRepo = isClickUp ? 'fuzzy-octo-eureka' : (item.project || 'fuzzy-octo-eureka');
+          const safeRepo = String(dispatchRepo).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           const safeId = String(item.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const hasReadyTag = Array.isArray(item.tags) && (item.tags.includes('agent:ready') || item.tags.includes('agent:running'));
 
           if (isSynthetic && (item.source === 'approval' || item.source === 'eval-gate')) {
             actionButtons = `
@@ -590,6 +752,7 @@
               <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
                 <button class="card-action-btn dispatch-hermes" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'hermes', '${safeRepo}', '${safeTaskText}')">⚡ Run Hermes</button>
                 <button class="card-action-btn" style="border:1px solid #38bdf8; color:#38bdf8;" onclick="event.stopPropagation(); dispatchCardTask('${safeId}', 'auto', '${safeRepo}', '${safeTaskText}')">🤖 Auto</button>
+                ${isClickUp && !hasReadyTag ? `<button class="card-action-btn" style="border:1px solid rgba(16,185,129,0.5); color:#6ee7b7;" onclick="event.stopPropagation(); tagClickUpCard('${safeId}', 'agent:ready', 'add')">+ agent:ready</button>` : ''}
                 <a class="card-action-btn" style="text-decoration:none; border:1px solid var(--border-color); color:var(--color-text-muted);" href="/spec">📐 Spec</a>
               </div>
             `;
@@ -663,12 +826,13 @@
               <div style="display:flex; gap:6px; align-items:center;">${sourceBadge}<span class="kanban-card-project">${escapeHtml(item.project || 'General')}</span></div>
             </div>
             <div class="kanban-card-body">${escapeHtml(item.task || '')}${docLink}</div>
+            ${chipsHtml}
             <div class="kanban-card-meta">
               ${decisionBadge}
               <span class="kanban-owner">👤 ${escapeHtml(item.owner || 'Operator')}</span>
             </div>
             ${runSummaryHtml}
-            ${item.issue ? `<div class="kanban-card-footer"><a href="${escapeHtml(item.issue.replace(/#\d+\s+/, ''))}" target="_blank" style="color:var(--status-blue); text-decoration:none; font-size:0.75rem;">🔗 GitHub Issue</a></div>` : ''}
+            ${item.issue ? `<div class="kanban-card-footer"><a href="${escapeHtml(item.issue.replace(/#\d+\s+/, ''))}" target="_blank" rel="noopener" style="color:${isClickUp ? '#d8b4fe' : 'var(--status-blue)'}; text-decoration:none; font-size:0.75rem;">${isClickUp ? '🔗 Open in ClickUp' : '🔗 GitHub Issue'}</a></div>` : ''}
             ${actionButtons}
           `;
           listEl.appendChild(card);
