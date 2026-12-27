@@ -1,7 +1,7 @@
 # Arunachala - Functional Requirements (FRD)
 
 What the system must do, how each requirement is checked, and its status.
-Design: [`HLD.md`](HLD.md). ClickUp BRD/PRD: [`CLICKUP_PRD.md`](CLICKUP_PRD.md). Usage: [`USER_GUIDE.md`](USER_GUIDE.md).
+Design: [`HLD.md`](HLD.md). Platform BRD/PRD: [`BRD.md`](BRD.md) · [`PRD.md`](PRD.md). ClickUp BRD/PRD: [`CLICKUP_PRD.md`](CLICKUP_PRD.md). Usage: [`USER_GUIDE.md`](USER_GUIDE.md).
 
 As of 2026-12-27. Status: **Built** (shipped and tested) · **Partial** (works,
 with a stated gap) · **Not built**.
