@@ -16,6 +16,7 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
 | `DrisyonDashboard` | `server.js` (`.env.drisyon`, `treekill: false`) | `8788` | Drisyon portal (`https://drisyon.mytestbed.tech`) |
 | `ArunachalaTelemetry` | `telemetry-daemon.js` (PM2) | — | Live CPU/GPU/TCP & port probe (verifies PID cmdline on lockfile reclaim) |
 | `IssuePoller` | `orchestration/issue-poller.js` (PM2) | — | GitHub `agent:ready` issue queue → PR |
+| `ClickUpPoller` | `orchestration/clickup-poller.js` (PM2) | — | ClickUp 7-list Kanban cache (`cu-<id>`, subtasks/priorities/due dates) + `agent:ready` queue (`:8787` only) |
 | `NightlyEval` | `scripts/eval-nightly.js` (PM2 cron 02:30) | — | Nightly golden evals (`--judge` on by default; `EVAL_NIGHTLY_JUDGE=off` disables) |
 | `CanvasGate` | `canvas-gate.js` (PM2) | `3001` | Access JWT gate for `canvas.mytestbed.tech` → `:3000` |
 | `CloudflareTunnel` | `cloudflared` (PM2) | — | Tunnel `d23b354e-...` ingress |
@@ -59,8 +60,8 @@ Manage all daemons via PM2 (**never `kill -9`**). Source of truth:
   - `SOFT_BUDGET_SECONDS` (default 80% of `LOCAL_TIMEOUT`) logs a soft-budget
     warning before hard timeout.
   - `claude-limit.js` falls back to free boxed Hermes on Claude usage limits.
-  - Agent runs never inherit messaging-bot credentials (`DISCORD_*`,
-    `TELEGRAM_*`, `SLACK_*`, ...).
+  - Agent runs never inherit messaging-bot or ClickUp credentials (`DISCORD_*`,
+    `TELEGRAM_*`, `SLACK_*`, `CLICKUP_*`, ...).
 - **LangChain / LangGraph layer** (`lib/langchain/`, `lib/langgraph/`):
   - Feature flags: `USE_LANGCHAIN`, `USE_LANGGRAPH` (both `true` in `.env`,
     default `false` in code).

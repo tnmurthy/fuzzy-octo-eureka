@@ -129,6 +129,18 @@ const teamStore = require('./team-store').createTeamStore(process.env, {
 if (teamStore) teamStore.start();
 const { parseTasksMd, resolveTasksFile, addLocalTask, moveLocalTask } = require('./tasks-md');
 const { attachRunsToColumns, unlinkedRunsSummary, orphanStatsOf, projectLiveWorkflows } = require('./task-links');
+const { createClickUpClient } = require('./orchestration/clickup-client');
+const clickupSync = require('./orchestration/clickup-sync');
+const { createClickUpRoutes } = require('./routes/clickup-routes');
+const CLICKUP_CACHE_FILE =
+  process.env.CLICKUP_CACHE_FILE || path.join(DASHBOARD_DIR, 'logs', 'clickup-tasks.json');
+const CLICKUP_LIST_IDS = clickupSync.parseListIds(process.env.CLICKUP_LIST_IDS);
+const CLICKUP_DEFAULT_LIST_ID = process.env.CLICKUP_DEFAULT_LIST_ID || clickupSync.DEFAULT_LIST_ID;
+// ClickUp integration is scoped strictly to the Team portal (:8787).
+const clickupClient =
+  PORTAL === 'team' && process.env.CLICKUP_API_TOKEN
+    ? createClickUpClient({ token: process.env.CLICKUP_API_TOKEN })
+    : null;
 const { validateDispatchSafety } = require('./safety-filter');
 const { checkDispatchCap, parseCap } = require('./dispatch-cap');
 const { buildContextView } = require('./context-view');
@@ -666,9 +678,16 @@ function handleTasks(req, res) {
     } catch (_) {
       runs = [];
     }
-    const attached = attachRunsToColumns(columns, runs);
+    const clickupCols =
+      PORTAL === 'team'
+        ? clickupSync.toKanbanColumns(clickupSync.loadCache(CLICKUP_CACHE_FILE).tasks || [])
+        : null;
+    const mergedColumns = clickupCols ? clickupSync.mergeColumns(columns, clickupCols) : columns;
+    const attached = attachRunsToColumns(mergedColumns, runs);
     const pendingApprovals = approvals && typeof approvals.pending === 'function' ? approvals.pending() : [];
-    const projected = projectLiveWorkflows(attached, { runs, approvals: pendingApprovals });
+    const showHistoricalRuns = process.env.KANBAN_SHOW_HISTORICAL_RUNS === '1' || process.env.KANBAN_SHOW_HISTORICAL_RUNS === 'true';
+    const projectedRuns = showHistoricalRuns ? runs : runs.filter((r) => r && r.status === 'running');
+    const projected = projectLiveWorkflows(attached, { runs: projectedRuns, approvals: pendingApprovals });
     return {
       columns: projected,
       unlinkedRuns: unlinkedRunsSummary(runs, attached, 12),
@@ -738,9 +757,34 @@ function handleTasks(req, res) {
 
   if (req.method === 'POST' && !id) {
     readJsonBody(req, MAX_TASK_BODY_BYTES)
-      .then((input) => {
+      .then(async (input) => {
         const v = validateNewTask(input);
         if (!v.ok) return sendJson(res, 400, { ok: false, error: v.error });
+        // Explicit ClickUp creation (Team portal only).
+        if (
+          PORTAL === 'team' &&
+          clickupClient &&
+          (input.source === 'clickup' || input.clickupListId)
+        ) {
+          const listId = String(input.clickupListId || CLICKUP_DEFAULT_LIST_ID);
+          if (!CLICKUP_LIST_IDS.includes(listId)) {
+            return sendJson(res, 400, { ok: false, error: `listId ${listId} is not in configured CLICKUP_LIST_IDS` });
+          }
+          try {
+            const raw = await clickupClient.createTask(listId, {
+              name: v.task.title,
+              description: typeof input.description === 'string' ? input.description : '',
+              status: clickupSync.pipelineToClickUpStatus(v.task.status),
+              tags: Array.isArray(input.tags) ? input.tags.filter((t) => typeof t === 'string') : undefined,
+            });
+            const task = clickupSync.normalizeTask(raw, listId);
+            if (task) clickupSync.upsertCachedTask(CLICKUP_CACHE_FILE, task);
+            recordTaskTransitionAudit(task ? task.id : `cu-${raw.id}`, { title: v.task.title }, v.task.status, actor);
+            return sendJson(res, 201, { ok: true, source: 'clickup', task: task || raw });
+          } catch (e) {
+            return sendJson(res, e.status || 502, { ok: false, error: e.message });
+          }
+        }
         if (teamStore) {
           return teamStore.createTask(v.task).then((task) => {
             recordTaskTransitionAudit(task.id, task, task.status, actor);
@@ -775,6 +819,26 @@ function handleTasks(req, res) {
             return sendJson(res, 400, { ok: false, error: 'run_id must be a non-empty string, at most 100 characters' });
           }
           runId = input.run_id.trim();
+        }
+        // ClickUp card status move (Team portal only): updates ClickUp + local cache.
+        if (PORTAL === 'team' && clickupSync.isClickUpTaskId(id)) {
+          if (!clickupClient) {
+            return sendJson(res, 503, { ok: false, error: 'ClickUp integration not configured (CLICKUP_API_TOKEN missing)' });
+          }
+          const cuId = clickupSync.stripClickUpPrefix(id);
+          const cuStatus = clickupSync.pipelineToClickUpStatus(input.status);
+          return clickupClient
+            .updateTask(cuId, { status: cuStatus })
+            .then(() => {
+              const updated = clickupSync.patchCachedTask(CLICKUP_CACHE_FILE, cuId, {
+                clickupStatus: cuStatus,
+                status: input.status,
+              });
+              const task = updated || { id, clickupId: cuId, status: input.status, clickupStatus: cuStatus };
+              recordTaskTransitionAudit(id, task, input.status, actor);
+              return sendJson(res, 200, { ok: true, source: 'clickup', task });
+            })
+            .catch((e) => sendJson(res, e.status || 502, { ok: false, error: e.message }));
         }
         if (teamStore) {
           if (!UUID_RE.test(id))
@@ -1467,7 +1531,7 @@ function spawnAgentDispatch({
       // the env, every Hermes run started a Discord gateway (and a fresh
       // read-only home failed with "Gateway draining: not_ready").
       for (const k of Object.keys(dispatchEnv)) {
-        if (/^(DISCORD|TELEGRAM|SLACK|WHATSAPP|SIGNAL|MATRIX)_/.test(k)) delete dispatchEnv[k];
+        if (/^(DISCORD|TELEGRAM|SLACK|WHATSAPP|SIGNAL|MATRIX|CLICKUP)_/.test(k)) delete dispatchEnv[k];
       }
       dispatchEnv.AGENT_RUN_MODE = gate.mode;
       // Read-only kinds (answer, document, plan) run Hermes read-only for
@@ -1664,6 +1728,20 @@ const handleMemoryRoutes = require('./routes/memory-routes').createMemoryRoutes(
   searchMemory,
   getReqUserNode,
   isAdmin,
+  readJsonBody,
+  sendJson,
+});
+
+const handleClickUpRoutes = createClickUpRoutes({
+  PORTAL,
+  clickupClient,
+  clickupSync,
+  CLICKUP_CACHE_FILE,
+  CLICKUP_LIST_IDS,
+  CLICKUP_WORKSPACE_ID: process.env.CLICKUP_WORKSPACE_ID || clickupSync.DEFAULT_WORKSPACE_ID,
+  memory,
+  tenantActorOf,
+  recordTaskTransitionAudit,
   readJsonBody,
   sendJson,
 });
@@ -2270,6 +2348,7 @@ function handleRequest(req, res) {
   if (req.url.startsWith('/api/tasks')) {
     return handleTasks(req, res);
   }
+  if (handleClickUpRoutes(req, res)) return;
   if (req.url.startsWith('/api/cohort/candidates')) {
     const parts = req.url.split('?')[0].split('/');
     const candidateId = parts[4];

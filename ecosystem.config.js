@@ -77,6 +77,18 @@ module.exports = {
       },
     },
     {
+      // ClickUp lists (01 Product Engineering + 02 Academy Delivery) ->
+      // two-way Kanban cache + agent:ready dispatch queue on ArunachalaDashboard.
+      // Idles cleanly until CLICKUP_API_TOKEN is set in .env or SECRETS_ENV_FILE.
+      ...base,
+      name: 'ClickUpPoller',
+      script: path.join(ROOT, 'orchestration', 'clickup-poller.js'),
+      max_memory_restart: '256M',
+      env: {
+        DASHBOARD_URL: 'http://127.0.0.1:8787',
+      },
+    },
+    {
       // canvas.mytestbed.tech -> tunnel -> here -> OpenHands on 127.0.0.1:3000.
       // Re-checks the Cloudflare Access JWT (app "OpenHands Canvas") on every
       // request and WebSocket; refuses to start without CANVAS_ACCESS_AUD.

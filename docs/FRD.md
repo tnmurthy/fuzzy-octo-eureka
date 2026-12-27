@@ -1,9 +1,9 @@
 # Arunachala - Functional Requirements (FRD)
 
 What the system must do, how each requirement is checked, and its status.
-Design: [`HLD.md`](HLD.md). Usage: [`USER_GUIDE.md`](USER_GUIDE.md).
+Design: [`HLD.md`](HLD.md). ClickUp BRD/PRD: [`CLICKUP_PRD.md`](CLICKUP_PRD.md). Usage: [`USER_GUIDE.md`](USER_GUIDE.md).
 
-As of 2026-11-05. Status: **Built** (shipped and tested) · **Partial** (works,
+As of 2026-12-27. Status: **Built** (shipped and tested) · **Partial** (works,
 with a stated gap) · **Not built**.
 
 ---
@@ -49,6 +49,20 @@ it). Work now arrives as GitHub issues labelled `agent:ready`
 | FR-QUEUE-06 | Review every agent PR | A read-only second run (`POLLER_REVIEW_AGENT`: claude, noop or off) posts verdict and findings as a PR comment | Built | `orchestration/issue-poller.test.js` |
 | FR-CHAT-07 | Confirm before risky dispatches | Destructive commands (git reset --hard, push -f, rm -rf, drop table) halt and require operator confirmation | Built | `safety-filter.test.js` |
 | FR-CHAT-08 | Local board | Tasks can be added and moved in local TASKS.md or team-store | Built | `tasks-local.test.js` |
+
+### 3.1b Work intake & sync: ClickUp bridge (`ArunachalaDashboard :8787` only)
+
+Detailed BRD/PRD: [`CLICKUP_PRD.md`](CLICKUP_PRD.md). OpenClaw contract: [`CLICKUP_OPENCLAW_WIRING.md`](CLICKUP_OPENCLAW_WIRING.md).
+
+| ID | Requirement | Acceptance criteria | Status | Evidence |
+|---|---|---|---|---|
+| FR-CU-01 | Sync configured ClickUp lists into `/api/tasks` | Every 60 s `ClickUpPoller` writes the 7 default `Drisyon_BOV` lists (`Engineering Projects`, `Ghar3D Studio`, `AI Agents in FinTech`, `BBAT - Indian Railways`, `Curriculum Tracks`, `Cohorts`, `Cyber Cohort 01 – GTM`) into `logs/clickup-tasks.json` as `cu-<id>` cards; `cancelled` tasks hidden | Built | `orchestration/clickup-sync.test.js` |
+| FR-CU-02 | Sync priority, due date, and subtasks | `normalizeTask` extracts `priority`, `dueDate`, and `parentId`/`isSubtask`; Kanban columns sort by priority then earliest due date; dispatch prompt includes those fields | Built | `orchestration/clickup-sync.test.js`, `clickup-poller.test.js` |
+| FR-CU-03 | Two-way status & task creation | `PATCH /api/tasks/cu-<id>` updates ClickUp status + local cache + audit log; `POST /api/tasks` with `source: "clickup"` creates in an allowlisted list | Built | `server.js`, `orchestration/clickup-sync.test.js` |
+| FR-CU-04 | Tag-driven agent dispatch queue | Tasks tagged `agent:ready` (creator in `CLICKUP_AUTHORS` or token owner) are claimed (`agent:running`), dispatched via `/api/dispatch/run` with `taskId: "cu-<id>"`, and reported back via comment/status/tag | Built | `orchestration/clickup-poller.test.js` |
+| FR-CU-05 | Loopback OpenClaw bridge routes | `GET /api/clickup/tasks/cu-<id>` (full description + last 20 comments), `POST .../comment` (1–4000 chars), and `POST .../tag` (allowlisted workflow tags only; rejects `agent:running` and arbitrary tags) | Built | `routes/routes.test.js` |
+| FR-CU-06 | ClickUp Docs v3 → `drisyon-memory.json` | `POST /api/clickup/docs/sync` flattens v3 doc pages and stores/updates entries keyed by `metadata.sourceRef = "clickup-doc:<docId>"` without duplicates | Built | `orchestration/clickup-sync.test.js`, `routes/routes.test.js` |
+| FR-CU-07 | Portal isolation & token hygiene | `:8788` (Drisyon portal) returns `404` on `/api/clickup/*`; `server.js` scrubs `CLICKUP_*` from `dispatchEnv`; HTTP errors never leak token | Built | `routes/routes.test.js`, `clickup-client.test.js`, live probe |
 
 ### 3.2 Dispatch
 

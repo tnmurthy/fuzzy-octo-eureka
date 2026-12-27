@@ -297,6 +297,7 @@ Margin Audit (cfo: ~99.7% delivery margin)
 | **📊 Finance Controller (`cfo`)** | Margin & Unit Economics | `"Audit token consumption for client project alpha and calculate gross profit margin vs invoice amount."` | Profitability ledger showing token burn vs revenue (target: > 85% gross margin). |
 | **🛠️ DevOps (`infra`)** | Process & Ingress Ops | `"Check PM2 process health, verify Ollama Metal latency, and ensure Cloudflare tunnel routes both domains."` | PM2 status dump + latency histogram + tunnel ingress table. |
 | **👐 OpenHands** | Visual UI / Sandboxed Build | `"Build an interactive telemetry widget in the Canvas sandbox and preview on port 3000."` | Live preview in OpenHands Canvas + exportable frontend bundle. |
+| **📋 ClickUp Bridge (`ClickUpPoller`)** | External Task & Doc Sync (`:8787`) | Tag a ClickUp task `agent:ready` (or call `/api/clickup/tasks/cu-<id>/tag` after Telegram approval) | Two-way status sync across 7 `Drisyon_BOV` lists (with priorities, due dates, subtasks), isolated dispatch, comment writeback, and Docs v3 → memory sync. |
 
 ---
 
@@ -307,7 +308,7 @@ Institutional memory is preserved across reboots and agent runs through a multi-
 | Tier | Scope & Persistence | Storage Mechanism | Example Content |
 | :--- | :--- | :--- | :--- |
 | **Tier 1: Working** | Ephemeral (single session) | In-memory Map buffer | Active terminal inputs, temporary tool outputs, recent bash commands. |
-| **Tier 2: Episodic & Semantic** | Permanent, Vectorized | `drisyon-memory.json` + `arunachala_memory` | Technical solutions, API behavior notes, architectural patterns indexed by `nomic-embed-text`. |
+| **Tier 2: Episodic & Semantic** | Permanent, Vectorized | `drisyon-memory.json` + `arunachala_memory` | Technical solutions, API behavior notes, ClickUp Docs v3 (`POST /api/clickup/docs/sync`, deduped by `sourceRef`), architectural patterns indexed by `nomic-embed-text`. |
 | **Tier 3: Procedural Invariants** | Immutable Rules | Enforced in `memory-engine.js` | DEC-001 (Zero prod credentials), DEC-005 (Evidence over assertion). |
 | **Tier 4: Operator Alignment** | Permanent Log | Disk (`drisyon-memory.json`) | Operator directives ingested through `POST /api/team/dispatch`. |
 

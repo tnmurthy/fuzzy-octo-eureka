@@ -47,6 +47,13 @@ flowchart LR
    or timed out: `agent:failed`.
 4. Runs, AI calls and memory are written locally first and copied to the
    team's Supabase tables every 30 seconds.
+5. **ClickUp bridge (`:8787` Team portal only):** `ClickUpPoller` syncs 7
+   `Drisyon_BOV` lists (with priorities, due dates, and subtasks) into
+   `/api/tasks` as `cu-<id>` cards, dispatches tasks tagged `agent:ready`, and
+   exposes loopback routes for OpenClaw (`GET/POST /api/clickup/tasks/cu-<id>*`)
+   plus Docs v3 → `drisyon-memory.json` sync (`POST /api/clickup/docs/sync`).
+   See [`docs/CLICKUP_PRD.md`](docs/CLICKUP_PRD.md) and
+   [`docs/CLICKUP_OPENCLAW_WIRING.md`](docs/CLICKUP_OPENCLAW_WIRING.md).
 
 ---
 

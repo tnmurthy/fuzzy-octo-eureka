@@ -7,8 +7,9 @@ and an autonomous dispatcher that hands coding tasks to agents, while the team s
 (agent runs, AI call ledger, 4-tier memory, task board) through Supabase and local storage.
 Local models do high-volume work; frontier models run only when a task needs escalation.
 
-As of November 2026. Setup: [`SETUP.md`](../SETUP.md). Working notes for agents
+As of December 2026. Setup: [`SETUP.md`](../SETUP.md). Working notes for agents
 editing this repo: [`CLAUDE.md`](../CLAUDE.md). Agency Wiki: [`docs/WIKI.md`](WIKI.md).
+ClickUp BRD/PRD: [`CLICKUP_PRD.md`](CLICKUP_PRD.md). OpenClaw wiring: [`CLICKUP_OPENCLAW_WIRING.md`](CLICKUP_OPENCLAW_WIRING.md).
 
 ---
 
@@ -24,6 +25,7 @@ flowchart LR
     subgraph Host["Host Node (Mac Studio M5 Max / Rig)"]
         ARU["Arunachala Dashboard :8787<br/>+ Drisyon Dashboard :8788"]
         POLL["IssuePoller<br/>orchestration/issue-poller.js"]
+        CUPOLL["ClickUpPoller<br/>orchestration/clickup-poller.js"]
         LLM["Ollama Metal GPU (:11434)<br/>gemma3:4b, qwen2.5-coder:3b"]
         AG["Agent Mesh<br/>Tech, QA, Mantis, Infra, OpenHands"]
         SAFE["Safety Filter & ReBAC<br/>FR-CHAT-07 Guardrails"]
@@ -31,6 +33,7 @@ flowchart LR
 
     subgraph Shared["Shared Services"]
         GH["GitHub<br/>issues, branches, PRs"]
+        CU["ClickUp API v2/v3<br/>7 Drisyon_BOV lists + Docs"]
         SB[("Supabase - Talia Project<br/>arunachala_* tables")]
         CF["Cloudflare Tunnels<br/>team.mytestbed.tech<br/>drisyon.mytestbed.tech"]
     end
@@ -38,6 +41,8 @@ flowchart LR
     OP -- "label agent:ready" --> GH
     GH <-- "poll every 60 s, push, open PR" --> POLL
     POLL -- "dispatch" --> ARU
+    CU <-- "poll 60 s, status/tag/comment, Docs v3" --> CUPOLL
+    CUPOLL -- "cache + dispatch" --> ARU
     BR -- "HTTPS" --> CF --> ARU
     ARU --> SAFE --> AG
     ARU -- "route, chat, embed" --> LLM
@@ -342,7 +347,9 @@ Known gaps: agents run with SYSTEM rights while using the operator's profile
 | `GET /api/config` | Operator name and persona model for the UI |
 | `GET /api/runs[?scope=team]` | Agent runs, local or the whole team's |
 | `POST /api/dispatch/run` | Start an agent run (the issue poller calls this) |
-| `GET /api/tasks`, `POST /api/tasks`, `PATCH /api/tasks/<id>` | Task board: team board in Supabase, else read-only `TASKS.md` |
+| `GET /api/tasks`, `POST /api/tasks`, `PATCH /api/tasks/<id>` | Task board: team board in Supabase (or `TASKS.md`) merged with ClickUp `cu-<id>` cards on `:8787` |
+| `GET /api/clickup/status`, `POST /api/clickup/sync`, `POST /api/clickup/docs/sync` | Team-portal ClickUp cache status, manual task/subtask refresh, and Docs v3 → `drisyon-memory.json` sync |
+| `GET /api/clickup/tasks/cu-<id>`, `POST .../comment`, `POST .../tag` | Loopback OpenClaw bridge: full task + comments, comment writeback, allowlisted workflow tags |
 | `GET /api/memory/search?q=[&scope=team]` | Memory search by meaning (embeddings), keyword fallback |
 | `POST /api/memory/store`, `POST /api/team/dispatch` | Add memory / operator directives |
 | `POST /api/agent/chat` | Persona chat on Ollama |
