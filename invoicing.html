@@ -332,6 +332,10 @@
       line-height: 1.6;
     }
 
+    .invoice-page-number {
+      display: none;
+    }
+
     /* Print Stylesheet for Clean PDF Export */
     @media print {
       body {
@@ -363,6 +367,19 @@
         border: 1px solid #d1d5db !important;
         box-shadow: none !important;
         padding: 24px !important;
+      }
+
+      .invoice-page-number {
+        display: block;
+        position: fixed;
+        right: 24px;
+        bottom: 8px;
+        color: #4b5563;
+        font-size: 0.72rem;
+      }
+
+      .invoice-page-number::after {
+        content: "Page " counter(page) " of " counter(pages);
       }
 
       .invoice-brand h3, .party-name, .invoice-num {
@@ -650,6 +667,8 @@
           <div><strong>Digital Currency (USDC / Solana):</strong> <code>Drisyon7xQmRtY5Z9pVxK4mB8zQ3wL2eJ1aH6vN9uP</code></div>
           <div><strong>Lightning Network (Nostr/NWC):</strong> <code>drisyon@getalby.com</code></div>
         </div>
+
+        <div class="invoice-page-number" aria-label="Invoice page number"></div>
       </div>
     </section>
 

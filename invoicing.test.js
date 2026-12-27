@@ -1,6 +1,8 @@
 // node --test invoicing.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   categorizeTask,
   buildClientDeliverables,
@@ -9,6 +11,12 @@ const {
   generateMilestoneSOW,
   estimateOnboardingMargin,
 } = require('./invoicing');
+
+test('printable invoice includes a page-number footer', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'invoicing.html'), 'utf8');
+  assert.match(html, /\.invoice-page-number::after\s*\{[\s\S]*counter\(page\)[\s\S]*counter\(pages\)/);
+  assert.match(html, /class="invoice-page-number"/);
+});
 
 test('categorizeTask accurately tags engineering tasks', () => {
   assert.equal(
