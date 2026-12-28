@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arunachala Operations Center — High-Level Architecture",
+    "locale": "en",
+    "output": "docs/diagrams/arunachala-hld.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tnmurthy/fuzzy-octo-eureka",
+      "provider": "github",
+      "revision": "7acd41cbd635d3d8946afa8930ed549883aae3c1"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Browser / Portals",
+      "sublabel": "Team & Drisyon UI",
+      "detail": "Operator and teammate browser UI serving wiki, Kanban board, agent runs, and semantic search over HTTPS.",
+      "sources": [
+        { "path": "docs/HLD.md", "line": 20 }
+      ]
+    },
+    {
+      "id": "cf_edge",
+      "type": "security",
+      "label": "Cloudflare Edge",
+      "sublabel": "Access SSO + Tunnel",
+      "detail": "Edge authentication via Cloudflare Access (24 h session) forwarding authenticated requests through the Cloudflare Tunnel to the local dashboard.",
+      "sources": [
+        { "path": "access-auth.js", "line": 42 },
+        { "path": "docs/HLD.md", "line": 36 }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "backend",
+      "label": "Dashboard API",
+      "sublabel": "server.js :8787 / :8788",
+      "icon": "gateway",
+      "detail": "Node.js server hosting UI and /api/* routes. Port :8787 is the Team portal (ClickUp + dispatch); :8788 enables strict tenant isolation for Drisyon.",
+      "sources": [
+        { "path": "server.js", "line": 28 },
+        { "path": "server.js", "line": 46 }
+      ]
+    },
+    {
+      "id": "safety",
+      "type": "security",
+      "label": "Access & Safety Gate",
+      "sublabel": "JWT + FR-CHAT-07",
+      "detail": "Re-verifies Cloudflare Access RS256 JWT at origin and blocks destructive dispatch patterns (rm -rf, force push, DROP/TRUNCATE) unless explicitly confirmed.",
+      "sources": [
+        { "path": "access-auth.js", "line": 72 },
+        { "path": "safety-filter.js", "line": 23 }
+      ]
+    },
+    {
+      "id": "ollama",
+      "type": "backend",
+      "label": "Ollama Local LLM",
+      "sublabel": "127.0.0.1:11434",
+      "icon": "brain",
+      "detail": "Local Metal/CPU inference for high-volume routing, persona chat, and embeddings (zero per-token cost).",
+      "sources": [
+        { "path": "server.js", "line": 163 },
+        { "path": "server.js", "line": 164 }
+      ]
+    },
+    {
+      "id": "openclaw",
+      "type": "backend",
+      "label": "OpenClaw Gateway",
+      "sublabel": "127.0.0.1:18789",
+      "icon": "bot",
+      "detail": "Loopback-only personal AI runtime probed read-only via orchestration/openclaw-bridge.js; credentials and degraded secret routes are never emitted.",
+      "sources": [
+        { "path": "orchestration/openclaw-bridge.js", "line": 25 },
+        { "path": "server.js", "line": 2921 }
+      ]
+    },
+    {
+      "id": "pollers",
+      "type": "backend",
+      "label": "Work Pollers",
+      "sublabel": "Issue & ClickUp (60 s)",
+      "icon": "webhook",
+      "detail": "PM2 pollers watch GitHub agent:ready issues (POLLER_AUTHORS) and ClickUp lists (CLICKUP_AUTHORS), relabelling and dispatching approved tasks.",
+      "sources": [
+        { "path": "orchestration/issue-poller.js", "line": 23 },
+        { "path": "orchestration/clickup-poller.js", "line": 95 }
+      ]
+    },
+    {
+      "id": "dispatcher",
+      "type": "backend",
+      "label": "Agent Dispatcher",
+      "sublabel": "agent-dispatch.sh",
+      "icon": "terminal",
+      "detail": "Runs one agent per isolated git worktree (claude, codex, hermes, agy, noop, or auto local-first escalation) without pushing or merging.",
+      "sources": [
+        { "path": "orchestration/agent-dispatch.sh", "line": 28 },
+        { "path": "server.js", "line": 1053 }
+      ]
+    },
+    {
+      "id": "local_store",
+      "type": "database",
+      "label": "Local Store & Logs",
+      "sublabel": "JSON / JSONL files",
+      "detail": "Local source of truth: runs.jsonl, logs/ai-calls.jsonl, logs/clickup-tasks.json, logs/task-audit.jsonl, and drisyon-memory.json.",
+      "sources": [
+        { "path": "server.js", "line": 71 },
+        { "path": "server.js", "line": 98 },
+        { "path": "server.js", "line": 124 }
+      ]
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "label": "GitHub",
+      "sublabel": "Issues, branches, PRs",
+      "detail": "Work queue via agent:ready issues; pollers push branches over SSH and open PRs with review comments.",
+      "sources": [
+        { "path": "orchestration/issue-poller.js", "line": 48 }
+      ]
+    },
+    {
+      "id": "clickup",
+      "type": "external",
+      "label": "ClickUp API",
+      "sublabel": "v2/v3 lists & Docs",
+      "detail": "Synced every 60 s into logs/clickup-tasks.json on the Team portal (:8787); CLICKUP_API_TOKEN stays isolated from dispatched agents.",
+      "sources": [
+        { "path": "orchestration/clickup-sync.js", "line": 12 },
+        { "path": "routes/clickup-routes.js", "line": 10 }
+      ]
+    },
+    {
+      "id": "supabase",
+      "type": "database",
+      "label": "Supabase",
+      "sublabel": "RLS team tables",
+      "detail": "Shared team context (arunachala_agent_runs, ai_calls, memory, tasks) protected by row-level security. Sync is disabled unless all 5 env vars are set.",
+      "sources": [
+        { "path": "team-store/index.js", "line": 3 },
+        { "path": "team-store/index.js", "line": 22 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Host Machine — Loopback Only (127.0.0.1)",
+      "wraps": [
+        "dashboard",
+        "safety",
+        "ollama",
+        "openclaw",
+        "pollers",
+        "dispatcher",
+        "local_store"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "https-in",
+      "from": "browser",
+      "to": "cf_edge",
+      "label": "HTTPS",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "docs/HLD.md", "line": 42 }
+      ]
+    },
+    {
+      "id": "tunnel-in",
+      "from": "cf_edge",
+      "to": "dashboard",
+      "label": "Tunnel + JWT",
+      "variant": "security",
+      "citations": [
+        { "path": "access-auth.js", "line": 66 }
+      ]
+    },
+    {
+      "id": "safety-check",
+      "from": "dashboard",
+      "to": "safety",
+      "label": "Verify JWT & filter",
+      "variant": "security",
+      "citations": [
+        { "path": "server.js", "line": 144 },
+        { "path": "access-auth.js", "line": 72 }
+      ]
+    },
+    {
+      "id": "ollama-call",
+      "from": "dashboard",
+      "to": "ollama",
+      "label": "Chat & embed",
+      "citations": [
+        { "path": "server.js", "line": 163 }
+      ]
+    },
+    {
+      "id": "openclaw-probe",
+      "from": "dashboard",
+      "to": "openclaw",
+      "label": "Read-only probe",
+      "variant": "dashed",
+      "citations": [
+        { "path": "orchestration/openclaw-bridge.js", "line": 40 }
+      ]
+    },
+    {
+      "id": "gh-poll",
+      "from": "github",
+      "to": "pollers",
+      "label": "agent:ready (60 s)",
+      "citations": [
+        { "path": "orchestration/issue-poller.js", "line": 23 }
+      ]
+    },
+    {
+      "id": "cu-poll",
+      "from": "clickup",
+      "to": "pollers",
+      "label": "Lists & tags (60 s)",
+      "citations": [
+        { "path": "orchestration/clickup-poller.js", "line": 95 }
+      ]
+    },
+    {
+      "id": "poller-dispatch",
+      "from": "pollers",
+      "to": "dashboard",
+      "label": "POST /dispatch/run",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "orchestration/clickup-poller.js", "line": 391 }
+      ]
+    },
+    {
+      "id": "spawn-agent",
+      "from": "dashboard",
+      "to": "dispatcher",
+      "label": "Spawn worktree",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "orchestration/agent-dispatch.sh", "line": 28 }
+      ]
+    },
+    {
+      "id": "dispatch-log",
+      "from": "dispatcher",
+      "to": "local_store",
+      "label": "Append runs.jsonl",
+      "citations": [
+        { "path": "orchestration/agent-dispatch.sh", "line": 28 }
+      ]
+    },
+    {
+      "id": "dash-store",
+      "from": "dashboard",
+      "to": "local_store",
+      "label": "Cache & ledger",
+      "citations": [
+        { "path": "server.js", "line": 124 },
+        { "path": "server.js", "line": 136 }
+      ]
+    },
+    {
+      "id": "outbox-sync",
+      "from": "local_store",
+      "to": "supabase",
+      "label": "Outbox sync (30 s)",
+      "variant": "dashed",
+      "citations": [
+        { "path": "team-store/index.js", "line": 17 }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Local-First Escalation",
+      "items": [
+        "DISPATCH_LOCAL_FIRST=true turns claude requests into auto mode.",
+        "hermes runs locally first when the repo has tests; claude runs only on failure or missing tests."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Trust Boundaries",
+      "items": [
+        "Cloudflare Access at the edge plus RS256 JWT check in access-auth.js (loopback bypassed for local daemons).",
+        "Agents work in isolated git worktrees and never push or merge; pollers open PRs."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Team Sync (Optional)",
+      "items": [
+        "team-store/ syncs local files to Supabase every 30 s with RLS once all 5 SUPABASE_*/TEAM_ID vars are set.",
+        "Solo installs operate entirely on local JSON/JSONL files."
+      ]
+    }
+  ]
+}

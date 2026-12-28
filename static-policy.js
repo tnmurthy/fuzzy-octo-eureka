@@ -20,6 +20,7 @@ function isServable(urlPath) {
   if (parts.some((p) => p.startsWith('.') || p.includes('\\'))) return false; // dotfiles, "..", Windows separators
   const ext = path.extname(parts[parts.length - 1]).toLowerCase();
   if (parts.length === 1) return ROOT_EXT.has(ext) && !DENY_ROOT_FILES.has(parts[0]) && !parts[0].endsWith('.test.js');
+  if (parts.length === 3 && parts[0] === 'docs' && parts[1] === 'diagrams' && ext === '.html') return true;
   return parts[0] === 'docs' && DOCS_EXT.has(ext);
 }
 

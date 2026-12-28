@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "OpenClaw ↔ ClickUp ↔ Dashboard Loopback Wiring",
+    "locale": "en",
+    "output": "docs/diagrams/openclaw-clickup-wiring.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tnmurthy/fuzzy-octo-eureka",
+      "provider": "github",
+      "revision": "7acd41cbd635d3d8946afa8930ed549883aae3c1"
+    }
+  },
+  "participants": [
+    {
+      "id": "openclaw",
+      "type": "backend",
+      "label": "OpenClaw",
+      "sublabel": ":18789 product-scrum",
+      "icon": "bot",
+      "detail": "Loopback personal AI gateway hosting product-scrum and non-code specialist agents. Does not hold CLICKUP_API_TOKEN.",
+      "sources": [
+        { "path": "docs/OPENCLAW_WIRING.md", "line": 8 },
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 3 }
+      ]
+    },
+    {
+      "id": "telegram",
+      "type": "external",
+      "label": "Operator",
+      "sublabel": "Telegram approval",
+      "icon": "mail",
+      "detail": "Explicit human approval gate before OpenClaw mutates statuses, comments, or workflow tags on ClickUp cards.",
+      "sources": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 38 }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "type": "backend",
+      "label": "Dashboard API",
+      "sublabel": ":8787 Team portal",
+      "icon": "gateway",
+      "detail": "Single holder of CLICKUP_API_TOKEN for HTTP routes; scopes ClickUp mutations strictly to PORTAL === 'team' and logs to task-audit.jsonl.",
+      "sources": [
+        { "path": "routes/clickup-routes.js", "line": 10 },
+        { "path": "server.js", "line": 625 }
+      ]
+    },
+    {
+      "id": "clickup",
+      "type": "external",
+      "label": "ClickUp API",
+      "sublabel": "v2/v3 lists & Docs",
+      "icon": "doc",
+      "detail": "External system of record for the 10 configured lists across Team Space and Drisyon_BOV.",
+      "sources": [
+        { "path": "orchestration/clickup-sync.js", "line": 12 }
+      ]
+    },
+    {
+      "id": "poller",
+      "type": "backend",
+      "label": "ClickUpPoller",
+      "sublabel": "PM2 · 60 s sync",
+      "icon": "webhook",
+      "detail": "Syncs ClickUp tasks into logs/clickup-tasks.json and claims agent:ready tasks created by CLICKUP_AUTHORS.",
+      "sources": [
+        { "path": "orchestration/clickup-poller.js", "line": 95 },
+        { "path": "orchestration/clickup-poller.js", "line": 391 }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "Agent Dispatch",
+      "sublabel": "isolated worktree",
+      "icon": "terminal",
+      "detail": "Executes coding agents in clickup/<id> worktrees with CLICKUP_* stripped from the environment.",
+      "sources": [
+        { "path": "orchestration/agent-dispatch.sh", "line": 28 },
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 11 }
+      ]
+    }
+  ],
+  "segments": [
+    { "from": 162, "to": 322, "label": "Read & Scrum Review (loopback)" },
+    { "from": 334, "to": 528, "label": "Telegram-Approved Mutation (audit-logged)" },
+    { "from": 540, "to": 698, "label": "Poller Dispatch & Health Bridge" }
+  ],
+  "messages": [
+    {
+      "id": "get-tasks",
+      "from": "openclaw",
+      "to": "dashboard",
+      "y": 190,
+      "label": "GET /api/tasks",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 18 }
+      ]
+    },
+    {
+      "id": "tasks-return",
+      "from": "dashboard",
+      "to": "openclaw",
+      "y": 218,
+      "label": "Merged board (cu-<id>)",
+      "variant": "return",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 18 }
+      ]
+    },
+    {
+      "id": "get-task-detail",
+      "from": "openclaw",
+      "to": "dashboard",
+      "y": 248,
+      "label": "GET /clickup/tasks/cu-<id>",
+      "variant": "default",
+      "citations": [
+        { "path": "routes/clickup-routes.js", "line": 129 }
+      ]
+    },
+    {
+      "id": "cu-fetch",
+      "from": "dashboard",
+      "to": "clickup",
+      "y": 276,
+      "label": "Fetch task + 20 comments",
+      "variant": "default",
+      "citations": [
+        { "path": "routes/clickup-routes.js", "line": 130 }
+      ]
+    },
+    {
+      "id": "cu-fetch-ret",
+      "from": "clickup",
+      "to": "dashboard",
+      "y": 304,
+      "label": "Task JSON (no token leak)",
+      "variant": "return",
+      "citations": [
+        { "path": "routes/clickup-routes.js", "line": 131 }
+      ]
+    },
+    {
+      "id": "tg-ask",
+      "from": "openclaw",
+      "to": "telegram",
+      "y": 360,
+      "label": "Approval prompt",
+      "variant": "security",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 38 }
+      ]
+    },
+    {
+      "id": "tg-approve",
+      "from": "telegram",
+      "to": "openclaw",
+      "y": 388,
+      "label": "approve 1,3 | skip 2",
+      "variant": "return",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 38 }
+      ]
+    },
+    {
+      "id": "post-tag",
+      "from": "openclaw",
+      "to": "dashboard",
+      "y": 418,
+      "label": "POST .../tag {agent:ready}",
+      "variant": "security",
+      "citations": [
+        { "path": "routes/clickup-routes.js", "line": 186 }
+      ]
+    },
+    {
+      "id": "cu-tag-write",
+      "from": "dashboard",
+      "to": "clickup",
+      "y": 446,
+      "label": "Write tag + audit log",
+      "variant": "default",
+      "citations": [
+        { "path": "server.js", "line": 625 }
+      ]
+    },
+    {
+      "id": "tag-resp",
+      "from": "dashboard",
+      "to": "openclaw",
+      "y": 476,
+      "label": "200 OK (allowlisted)",
+      "variant": "return",
+      "note": "agent:running rejected with 400 (owned by ClickUpPoller)",
+      "citations": [
+        { "path": "routes/clickup-routes.js", "line": 10 },
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 32 }
+      ]
+    },
+    {
+      "id": "poller-run",
+      "from": "poller",
+      "to": "dashboard",
+      "y": 566,
+      "label": "POST /api/dispatch/run",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "orchestration/clickup-poller.js", "line": 391 }
+      ]
+    },
+    {
+      "id": "spawn-worktree",
+      "from": "dashboard",
+      "to": "dispatch",
+      "y": 594,
+      "label": "Spawn (CLICKUP_* scrubbed)",
+      "variant": "emphasis",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 11 }
+      ]
+    },
+    {
+      "id": "run-end",
+      "from": "dispatch",
+      "to": "poller",
+      "y": 622,
+      "label": "runs.jsonl status",
+      "variant": "dashed",
+      "citations": [
+        { "path": "orchestration/clickup-poller.js", "line": 244 }
+      ]
+    },
+    {
+      "id": "cu-comment",
+      "from": "poller",
+      "to": "clickup",
+      "y": 650,
+      "label": "Comment run ID / status",
+      "variant": "default",
+      "citations": [
+        { "path": "docs/CLICKUP_OPENCLAW_WIRING.md", "line": 65 }
+      ]
+    },
+    {
+      "id": "health-probe",
+      "from": "dashboard",
+      "to": "openclaw",
+      "y": 678,
+      "label": "GET :18789/health",
+      "variant": "dashed",
+      "citations": [
+        { "path": "orchestration/openclaw-bridge.js", "line": 40 }
+      ]
+    }
+  ],
+  "activations": [
+    { "participant": "dashboard", "from": 185, "to": 224, "type": "backend" },
+    { "participant": "dashboard", "from": 243, "to": 310, "type": "backend" },
+    { "participant": "clickup", "from": 271, "to": 310, "type": "external" },
+    { "participant": "telegram", "from": 355, "to": 394, "type": "external" },
+    { "participant": "dashboard", "from": 413, "to": 482, "type": "backend" },
+    { "participant": "clickup", "from": 441, "to": 460, "type": "external" },
+    { "participant": "dashboard", "from": 561, "to": 600, "type": "backend" },
+    { "participant": "dispatch", "from": 589, "to": 628, "type": "backend" },
+    { "participant": "openclaw", "from": 673, "to": 688, "type": "backend" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Single Secret Holder",
+      "items": [
+        "CLICKUP_API_TOKEN lives only in :8787 and ClickUpPoller — never duplicated in OpenClaw secret routes.",
+        "openclaw-bridge.js returns safe counts only, never credentials or degraded secret routes."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Tag & Author Guards",
+      "items": [
+        "/tag enforces ALLOWED_STATIC_TAGS plus specialist:*; agent:running is rejected with 400.",
+        "ClickUpPoller dispatches only tasks created by CLICKUP_AUTHORS (or token owner)."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Phased Gateway Exposure",
+      "items": [
+        "Phase A (read-only loopback bridge) is safe and active.",
+        "Phase B (local MCP/A2A peer bridge) stays loopback-only.",
+        "Phase C (public openclaw.mytestbed.tech) requires explicit approval and CF Access SSO."
+      ]
+    }
+  ]
+}

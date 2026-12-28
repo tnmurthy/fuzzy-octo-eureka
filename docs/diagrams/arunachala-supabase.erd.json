@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Arunachala Shared Team Schema (Supabase + RLS)",
+    "locale": "en",
+    "output": "docs/diagrams/arunachala-supabase.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tnmurthy/fuzzy-octo-eureka",
+      "provider": "github",
+      "revision": "7acd41cbd635d3d8946afa8930ed549883aae3c1"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 64,
+    "gapY": 38
+  },
+  "entities": [
+    {
+      "id": "arunachala_teams",
+      "label": "arunachala_teams",
+      "tag": "identity",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        { "path": "docs/HLD.md", "line": 225 }
+      ],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "name", "type": "text" }
+      ]
+    },
+    {
+      "id": "arunachala_team_members",
+      "label": "arunachala_team_members",
+      "tag": "identity",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        { "path": "docs/HLD.md", "line": 229 }
+      ],
+      "attributes": [
+        { "name": "team_id", "type": "uuid", "key": ["pk", "fk"], "references": "arunachala_teams.id" },
+        { "name": "user_id", "type": "uuid", "key": "pk" },
+        { "name": "display_name", "type": "text" },
+        { "name": "role", "type": "text" }
+      ]
+    },
+    {
+      "id": "arunachala_ai_limits",
+      "label": "arunachala_ai_limits",
+      "tag": "identity",
+      "row": 2,
+      "col": 0,
+      "sources": [
+        { "path": "docs/HLD.md", "line": 254 }
+      ],
+      "attributes": [
+        { "name": "team_id", "type": "uuid", "key": ["pk", "fk"], "references": "arunachala_teams.id" },
+        { "name": "member_daily_calls", "type": "int" },
+        { "name": "team_daily_calls", "type": "int" }
+      ]
+    },
+    {
+      "id": "arunachala_agent_runs",
+      "label": "arunachala_agent_runs",
+      "tag": "execution",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        { "path": "team-store/run-sync.js", "line": 14 }
+      ],
+      "attributes": [
+        { "name": "id", "type": "text", "key": "pk" },
+        { "name": "team_id", "type": "uuid", "key": "fk", "references": "arunachala_teams.id" },
+        { "name": "owner", "type": "uuid" },
+        { "name": "agent", "type": "text" },
+        { "name": "repo", "type": "text" },
+        { "name": "branch", "type": "text" },
+        { "name": "task", "type": "text" },
+        { "name": "status", "type": "text" },
+        { "name": "exit_code", "type": "int" },
+        { "name": "duration_s", "type": "int" },
+        { "name": "commits_ahead", "type": "int" },
+        { "name": "head", "type": "text" },
+        { "name": "started_at", "type": "timestamptz" },
+        { "name": "finished_at", "type": "timestamptz" },
+        { "name": "escalated", "type": "bool" }
+      ]
+    },
+    {
+      "id": "arunachala_ai_calls",
+      "label": "arunachala_ai_calls",
+      "tag": "execution",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        { "path": "team-store/ai-sync.js", "line": 10 }
+      ],
+      "attributes": [
+        { "name": "id", "type": "bigint", "key": "pk" },
+        { "name": "client_id", "type": "text", "key": "uk" },
+        { "name": "team_id", "type": "uuid", "key": "fk", "references": "arunachala_teams.id" },
+        { "name": "owner", "type": "uuid" },
+        { "name": "provider", "type": "text" },
+        { "name": "model", "type": "text" },
+        { "name": "purpose", "type": "text" },
+        { "name": "ok", "type": "bool" },
+        { "name": "input_tokens", "type": "int" },
+        { "name": "output_tokens", "type": "int" },
+        { "name": "ms", "type": "int" },
+        { "name": "cost_usd", "type": "numeric" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "arunachala_memory",
+      "label": "arunachala_memory",
+      "tag": "context",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        { "path": "team-store/memory-sync.js", "line": 10 }
+      ],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "client_id", "type": "text", "key": "uk" },
+        { "name": "team_id", "type": "uuid", "key": "fk", "references": "arunachala_teams.id" },
+        { "name": "owner", "type": "uuid" },
+        { "name": "tenant_id", "type": "text" },
+        { "name": "project_id", "type": "text" },
+        { "name": "category", "type": "text" },
+        { "name": "title", "type": "text" },
+        { "name": "content", "type": "text" },
+        { "name": "tags", "type": "text[]" },
+        { "name": "metadata", "type": "jsonb" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "arunachala_tasks",
+      "label": "arunachala_tasks",
+      "tag": "context",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        { "path": "team-store/tasks.js", "line": 44 },
+        { "path": "docs/HLD.md", "line": 267 }
+      ],
+      "attributes": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "team_id", "type": "uuid", "key": "fk", "references": "arunachala_teams.id" },
+        { "name": "owner", "type": "uuid" },
+        { "name": "title", "type": "text" },
+        { "name": "project", "type": "text" },
+        { "name": "status", "type": "text" },
+        { "name": "assignee", "type": "uuid" },
+        { "name": "link", "type": "text" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_members",
+      "from": "arunachala_team_members",
+      "to": "arunachala_teams",
+      "label": "members",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "rel_limits",
+      "from": "arunachala_ai_limits",
+      "to": "arunachala_teams",
+      "label": "caps",
+      "fromCardinality": "one",
+      "toCardinality": "one"
+    },
+    {
+      "id": "rel_runs",
+      "from": "arunachala_agent_runs",
+      "to": "arunachala_teams",
+      "label": "records",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "rel_calls",
+      "from": "arunachala_ai_calls",
+      "to": "arunachala_teams",
+      "label": "bills",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "rel_memory",
+      "from": "arunachala_memory",
+      "to": "arunachala_teams",
+      "label": "knows",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "rel_tasks",
+      "from": "arunachala_tasks",
+      "to": "arunachala_teams",
+      "label": "plans",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Row-Level Security (RLS)",
+      "items": [
+        "Members read only their own team's rows; no service key lives on laptops.",
+        "Runs and memory are written/modified as auth.uid(); any member may move shared tasks."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Outbox Idempotency",
+      "items": [
+        "Local JSON/JSONL files stay source of truth; team-store/ syncs every 30 s.",
+        "arunachala_agent_runs upserts on id; ai_calls and memory deduplicate on unique client_id."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Daily AI Spend Caps",
+      "items": [
+        "Trigger enforces 200 paid calls/member and 1000/team per UTC day via arunachala_ai_limits.",
+        "Local ollama calls are exempt from caps; ai-sync isolates single rejected rows."
+      ]
+    }
+  ]
+}

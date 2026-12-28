@@ -3,522 +3,162 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agency Wiki — Team Arunachala & Drisyon AI Operations</title>
+  <title>Agency Wiki — Team Arunachala &amp; Drisyon AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dashboard.css?v=20261108_macstudio">
   <style>
-    .wiki-container {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 32px 24px 80px;
-    }
-    .wiki-nav-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 28px;
+    .wiki-wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+    .wiki-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 14px; padding-bottom: 16px; margin-bottom: 16px;
       border-bottom: 1px solid var(--border-color);
-      padding-bottom: 20px;
     }
-    .wiki-nav-links {
-      display: flex;
-      gap: 12px;
-      align-items: center;
+    .wiki-header h1 { font-size: 1.5rem; font-weight: 700; display: flex; align-items: center; gap: 10px; margin: 0; }
+    .wiki-header p { margin: 3px 0 0; font-size: 0.82rem; color: var(--color-text-muted); }
+    .wiki-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .wiki-nav a, .nav-more summary {
+      color: var(--status-blue); text-decoration: none; font-size: 0.82rem;
+      padding: 6px 11px; border-radius: 8px; background: rgba(0,176,255,0.08);
+      border: 1px solid rgba(0,176,255,0.2); list-style: none; cursor: pointer;
     }
-    .wiki-nav-links a {
-      color: var(--status-blue);
-      text-decoration: none;
-      font-size: 0.85rem;
-      padding: 6px 12px;
-      border-radius: 8px;
-      background: rgba(0, 176, 255, 0.08);
-      border: 1px solid rgba(0, 176, 255, 0.2);
-      transition: var(--transition-smooth);
-    }
-    .wiki-nav-links a:hover {
-      background: rgba(0, 176, 255, 0.18);
-      border-color: var(--status-blue);
-    }
-    .nav-more {
-      position: relative;
-      display: inline-block;
-    }
-    .nav-more summary {
-      list-style: none;
-      cursor: pointer;
-      color: var(--color-text-muted);
-      font-size: 0.85rem;
-      padding: 6px 12px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-color);
-      user-select: none;
-    }
+    .wiki-nav a:hover, .nav-more[open] summary { background: rgba(0,176,255,0.18); border-color: var(--status-blue); color: #fff; }
+    .nav-more { position: relative; }
     .nav-more summary::-webkit-details-marker { display: none; }
-    .nav-more[open] summary, .nav-more summary:hover {
-      color: #fff;
-      border-color: var(--status-blue);
-    }
     .nav-more-menu {
-      position: absolute;
-      right: 0;
-      top: calc(100% + 6px);
-      min-width: 190px;
-      background: #0f172a;
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      z-index: 60;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; z-index: 60;
+      background: #0f172a; border: 1px solid var(--border-color); border-radius: 10px;
+      padding: 6px; display: flex; flex-direction: column; gap: 3px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
     }
-    .nav-more-menu a {
-      background: transparent;
-      border: none;
-      text-align: left;
-      padding: 7px 10px;
-      border-radius: 6px;
-    }
-    .filter-pills {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 28px;
-    }
-    .filter-pill {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      color: var(--color-text-muted);
-      font-size: 0.8rem;
-      padding: 8px 14px;
-      border-radius: 20px;
-      cursor: pointer;
-      transition: var(--transition-smooth);
-    }
-    .filter-pill:hover, .filter-pill.active {
-      background: rgba(0, 176, 255, 0.15);
-      border-color: var(--status-blue);
-      color: #fff;
-    }
-    .wiki-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 24px 28px;
-      margin-bottom: 24px;
-      backdrop-filter: blur(8px);
-    }
-    .wiki-card h2 {
-      font-size: 1.35rem;
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: #fff;
-    }
-    .wiki-card h3 {
-      font-size: 1.08rem;
-      margin: 20px 0 10px;
-      color: var(--status-blue);
-    }
-    .wiki-card p, .wiki-card li {
-      font-size: 0.9rem;
-      color: var(--color-text-main);
-      line-height: 1.6;
-    }
-    .wiki-card ul {
-      margin-left: 20px;
-      margin-bottom: 14px;
-    }
-    .wiki-card li {
-      margin-bottom: 6px;
-    }
-    .table-wrap {
-      overflow-x: auto;
-      margin: 16px 0;
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-    }
-    table.wiki-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.85rem;
-      text-align: left;
-    }
-    table.wiki-table th {
-      background: rgba(0, 0, 0, 0.35);
-      color: var(--color-text-muted);
-      padding: 12px 14px;
-      font-weight: 600;
-      border-bottom: 1px solid var(--border-color);
-      letter-spacing: 0.04em;
-    }
-    table.wiki-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-      vertical-align: middle;
-    }
-    table.wiki-table tr:last-child td {
-      border-bottom: none;
-    }
+    .nav-more-menu a { background: transparent; border: none; padding: 7px 10px; border-radius: 6px; }
     .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace; white-space: nowrap;
     }
-    .badge-green { background: rgba(0, 230, 118, 0.15); color: var(--status-green); border: 1px solid rgba(0, 230, 118, 0.3); }
-    .badge-blue  { background: rgba(0, 176, 255, 0.15); color: var(--status-blue); border: 1px solid rgba(0, 176, 255, 0.3); }
-    .badge-amber { background: rgba(255, 179, 0, 0.15); color: var(--status-amber); border: 1px solid rgba(255, 179, 0, 0.3); }
+    .badge-green { background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .badge-blue { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+    .badge-amber { background: rgba(245,158,11,0.14); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+
+    /* Compact single-row search bar */
+    .search-bar {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      background: var(--bg-card); border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 16px;
+    }
+    .search-bar input {
+      flex: 1; min-width: 220px; padding: 9px 13px; border-radius: 8px;
+      border: 1px solid var(--border-color); background: rgba(0,0,0,0.35);
+      color: #fff; font-size: 0.88rem; font-family: inherit;
+    }
+    .search-bar button {
+      background: var(--status-blue); color: #04111d; border: none;
+      padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+    }
+    #wiki-search-results { display: none; margin: -6px 0 18px; }
+
+    /* 4-tab bar */
+    .tab-bar {
+      display: inline-flex; gap: 4px; flex-wrap: wrap; padding: 4px;
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 10px; margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--color-text-muted);
+      padding: 8px 16px; border-radius: 7px; font-size: 0.86rem; font-weight: 500;
+      cursor: pointer; font-family: inherit; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: #fff; }
+    .tab-btn.active { background: var(--status-blue); color: #04111d; font-weight: 600; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 14px; padding: 20px 24px; margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.15rem; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+    .muted { color: var(--color-text-muted); font-size: 0.84rem; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table.wiki-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    table.wiki-table th, table.wiki-table td {
+      text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border-color); vertical-align: top;
+    }
+    table.wiki-table th { color: var(--color-text-muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    code { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 4px; }
     .code-block {
-      background: #080a0f;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      padding: 14px 16px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82rem;
-      color: #93c5fd;
-      overflow-x: auto;
-      margin: 12px 0;
-      line-height: 1.5;
-    }
-    .tip-box {
-      background: rgba(0, 230, 118, 0.06);
-      border-left: 4px solid var(--status-green);
-      padding: 14px 18px;
-      border-radius: 0 8px 8px 0;
-      margin: 16px 0;
-    }
-    .warning-box {
-      background: rgba(255, 179, 0, 0.06);
-      border-left: 4px solid var(--status-amber);
-      padding: 14px 18px;
-      border-radius: 0 8px 8px 0;
-      margin: 16px 0;
-    }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 16px;
-      margin: 14px 0;
-    }
-    .inner-panel {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 16px;
+      background: rgba(0,0,0,0.45); border: 1px solid var(--border-color); border-radius: 8px;
+      padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+      white-space: pre-wrap; overflow-x: auto; margin: 10px 0 0; line-height: 1.5;
     }
 
-    /* Archify-style Interactive Architecture Atlas */
-    .arch-shell {
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      border-radius: 14px;
-      background: linear-gradient(180deg, rgba(11, 16, 28, 0.96) 0%, rgba(7, 10, 18, 0.98) 100%);
-      overflow: hidden;
-      margin-top: 12px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    /* Quick jump grid */
+    .jump-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .jump-card {
+      display: block; text-decoration: none; color: inherit;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border-color);
+      border-radius: 10px; padding: 13px 15px; transition: border-color 0.15s ease, transform 0.15s ease;
     }
-    .arch-shell.arch-light {
-      background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
-      border-color: rgba(15, 23, 42, 0.16);
-      color: #0f172a;
-    }
-    .arch-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(15, 23, 42, 0.6);
-    }
-    .arch-shell.arch-light .arch-toolbar {
-      background: rgba(255, 255, 255, 0.85);
-      border-bottom-color: rgba(15, 23, 42, 0.1);
-    }
-    .arch-tabs, .arch-actions, .arch-traces {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
+    .jump-card:hover { border-color: var(--status-blue); transform: translateY(-1px); }
+    .jump-card strong { display: block; font-size: 0.9rem; margin-bottom: 3px; color: #f8fafc; }
+    .jump-card span { font-size: 0.78rem; color: var(--color-text-muted); }
+
+    /* Invariants grid */
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+    .inv-item { background: rgba(0,0,0,0.28); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 14px; font-size: 0.82rem; }
+    .inv-item strong { display: block; margin-bottom: 4px; }
+
+    /* Archify diagram toolbar */
+    .arch-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .arch-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .arch-btn {
-      font-family: 'Outfit', sans-serif;
-      font-size: 0.78rem;
-      font-weight: 500;
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.04);
-      color: #cbd5e1;
-      cursor: pointer;
-      transition: all 0.2s ease;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); color: var(--color-text-muted);
+      padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; font-family: inherit;
     }
-    .arch-btn:hover {
-      border-color: rgba(56, 189, 248, 0.55);
-      color: #fff;
-      background: rgba(56, 189, 248, 0.12);
+    .arch-btn:hover { color: #fff; border-color: var(--status-blue); }
+    .arch-btn.active { background: rgba(56,189,248,0.16); border-color: var(--status-blue); color: #fff; font-weight: 600; }
+    .arch-actions { display: flex; gap: 8px; align-items: center; }
+    .arch-actions a {
+      color: var(--status-blue); text-decoration: none; font-size: 0.78rem;
+      padding: 5px 10px; border: 1px solid rgba(0,176,255,0.3); border-radius: 7px; background: rgba(0,176,255,0.08);
     }
-    .arch-btn.active {
-      background: rgba(14, 165, 233, 0.24);
-      border-color: #38bdf8;
-      color: #e0f2fe;
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    .arch-frame {
+      width: 100%; height: 680px; border: 1px solid var(--border-color);
+      border-radius: 12px; background: #090d16;
     }
-    .arch-shell.arch-light .arch-btn {
-      border-color: rgba(15, 23, 42, 0.16);
-      background: #fff;
-      color: #334155;
-    }
-    .arch-shell.arch-light .arch-btn.active {
-      background: #0284c7;
-      border-color: #0284c7;
-      color: #fff;
-    }
-    .arch-tracebar {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 8px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      background: rgba(2, 6, 23, 0.45);
-      font-size: 0.74rem;
-      color: #94a3b8;
-    }
-    .arch-shell.arch-light .arch-tracebar {
-      background: rgba(226, 232, 240, 0.55);
-      border-bottom-color: rgba(15, 23, 42, 0.08);
-      color: #475569;
-    }
-    .arch-body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 290px;
-      min-height: 460px;
-    }
-    @media (max-width: 980px) {
-      .arch-body { grid-template-columns: 1fr; }
-      .arch-inspector { border-left: none !important; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-    }
-    .arch-canvas-wrap {
-      position: relative;
-      overflow-x: auto;
-      padding: 14px;
-      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
-      background-size: 22px 22px;
-    }
-    .arch-shell.arch-light .arch-canvas-wrap {
-      background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px);
-    }
-    .arch-svg {
-      display: block;
-      width: 100%;
-      min-width: 760px;
-      height: auto;
-    }
-    .arch-node {
-      cursor: pointer;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-    }
-    .arch-node rect.node-box {
-      transition: stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
-    }
-    .arch-node:hover rect.node-box {
-      stroke-width: 2.2;
-      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
-    }
-    .arch-node.is-selected rect.node-box {
-      stroke-width: 2.6;
-      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.55));
-    }
-    .arch-node.is-dimmed {
-      opacity: 0.22;
-    }
-    .arch-edge {
-      fill: none;
-      stroke-width: 1.8;
-      transition: opacity 0.22s ease, stroke-width 0.22s ease;
-    }
-    .arch-edge.is-dimmed {
-      opacity: 0.12;
-    }
-    .arch-edge.is-active {
-      stroke-width: 2.8;
-      stroke-dasharray: 8 6;
-      animation: archFlow 1.1s linear infinite;
-    }
-    @keyframes archFlow {
-      from { stroke-dashoffset: 28; }
-      to { stroke-dashoffset: 0; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .arch-edge.is-active { animation: none; stroke-dasharray: none; }
-    }
-    .arch-edge-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px;
-      pointer-events: none;
-      transition: opacity 0.22s ease;
-    }
-    .arch-edge-label.is-dimmed { opacity: 0.12; }
-    .arch-inspector {
-      border-left: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 18px 16px;
-      background: rgba(15, 23, 42, 0.48);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .arch-shell.arch-light .arch-inspector {
-      background: rgba(255, 255, 255, 0.72);
-      border-left-color: rgba(15, 23, 42, 0.1);
-    }
-    .arch-inspector h4 {
-      font-size: 0.98rem;
-      margin: 0;
-      color: #f8fafc;
-    }
-    .arch-shell.arch-light .arch-inspector h4 { color: #0f172a; }
-    .arch-inspector p {
-      font-size: 0.8rem;
-      line-height: 1.5;
-      color: #cbd5e1;
-      margin: 0;
-    }
-    .arch-shell.arch-light .arch-inspector p { color: #334155; }
-    .arch-meta-row {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      padding: 6px 8px;
-      border-radius: 6px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #93c5fd;
-      word-break: break-word;
-    }
-    .arch-shell.arch-light .arch-meta-row {
-      background: #f1f5f9;
-      border-color: rgba(15, 23, 42, 0.1);
-      color: #0369a1;
-    }
-    .arch-pill-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-    .arch-mini-pill {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.1);
-      color: #7dd3fc;
-      cursor: pointer;
-    }
-    .arch-shell.arch-light .arch-mini-pill {
-      color: #0369a1;
-      background: #e0f2fe;
-      border-color: #7dd3fc;
-    }
-    .arch-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 8px 16px;
-      font-size: 0.72rem;
-      color: #94a3b8;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      background: rgba(2, 6, 23, 0.45);
-    }
-    .arch-shell.arch-light .arch-legend {
-      background: rgba(255, 255, 255, 0.8);
-      border-top-color: rgba(15, 23, 42, 0.08);
-      color: #475569;
-    }
-    .arch-dot {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 3px;
-      margin-right: 5px;
-      vertical-align: middle;
-    }
-    /* Interactive Harness Grid */
-    .harness-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
+
+    /* Harness 8-pillar grid */
+    .harness-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
     .harness-tile {
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 10px;
-      padding: 14px;
-      background: rgba(10, 15, 26, 0.75);
-      cursor: pointer;
-      transition: all 0.2s ease;
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border-color);
+      border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px;
     }
-    .harness-tile:hover {
-      border-color: rgba(56, 189, 248, 0.55);
-      transform: translateY(-1px);
+    .harness-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 0.9rem; }
+    .harness-bar { height: 5px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .harness-bar i { display: block; height: 100%; }
+    .harness-files { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--status-blue); }
+
+    /* Runbook disclosures */
+    details.runbook {
+      background: rgba(0,0,0,0.28); border: 1px solid var(--border-color);
+      border-radius: 10px; padding: 12px 16px; margin-top: 10px;
     }
-    .harness-tile-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      gap: 8px;
-    }
-    .harness-bar {
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      margin: 8px 0;
-    }
-    .harness-bar > span {
-      display: block;
-      height: 100%;
-      border-radius: 999px;
-    }
-    .harness-files {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-      color: #93c5fd;
-      line-height: 1.45;
-    }
-    .harness-note {
-      font-size: 0.74rem;
-      color: #94a3b8;
-      margin-top: 6px;
-      line-height: 1.4;
-    }
+    details.runbook summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: #f8fafc; }
+    details.runbook[open] summary { margin-bottom: 10px; }
+    .doc-link { color: var(--status-blue); text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+    .doc-link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
-  <div class="wiki-container">
-    <!-- Header & Nav -->
-    <header class="wiki-nav-bar">
+  <div class="wiki-wrap">
+    <header class="wiki-header">
       <div>
-        <h1 style="font-size: 1.8rem; font-weight: 700; display: flex; align-items: center; gap: 10px;">
-          <span>📚 Agency Knowledge Wiki</span>
-          <span class="badge badge-green">Mac Studio M5 Max</span>
-        </h1>
-        <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-top: 4px;">
-          Unified Operations Manual & Engineering Playbook for Team Arunachala & Drisyon AI
-        </p>
+        <h1><span>📚</span> Agency Wiki <span class="badge badge-green">Mac Studio M5 Max</span></h1>
+        <p>Compact ops hub · Diagrams live in <code>docs/diagrams/</code> · Prose lives in <code>docs/*.md</code></p>
       </div>
-      <div class="wiki-nav-links">
+      <nav class="wiki-nav" aria-label="Primary navigation">
         <a href="/agents">🤖 Ask</a>
         <a href="/agents/ops">🛠️ Ops</a>
         <a href="/wiki" style="border-color:var(--status-blue); color:#fff;">📚 Wiki</a>
@@ -526,869 +166,232 @@
           <summary>More ▾</summary>
           <div class="nav-more-menu">
             <a href="/">← Operations Dashboard</a>
-            <a href="/spec">🧩 Dev Workbench (/spec)</a>
+            <a href="/spec">🧩 Dev Workbench</a>
             <a href="/evals">🧪 Evals Lab</a>
             <a href="/context">🧠 Context &amp; Memory</a>
             <a href="/team">👥 Team Org Chart</a>
-            <a href="/costing">📊 Costing &amp; Economics</a>
-            <a href="/invoicing">💼 Client Portal &amp; Invoicing</a>
+            <a href="/costing">📊 Costing &amp; ROI</a>
+            <a href="/invoicing">💼 Client Portal</a>
             <a href="/cockpit">🖥️ Cockpit</a>
           </div>
         </details>
-        <a href="/logout" style="color: #fca5a5; background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3);">Sign Out</a>
-      </div>
+        <a href="/logout" style="color:#fca5a5; background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.3);">Sign Out</a>
+      </nav>
     </header>
 
-    <!-- Semantic Memory Search Card (Phase 1) -->
-    <div class="wiki-card" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(30, 41, 59, 0.75) 100%); border-color: rgba(14, 165, 233, 0.35);">
-      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-        <h2 style="font-size: 1.15rem; margin-bottom: 0;"><span>🔍</span> Semantic Memory &amp; Knowledge Search</h2>
-        <span style="font-size: 0.75rem; color: var(--status-blue); font-family: 'JetBrains Mono', monospace;">Powered by Ollama nomic-embed-text (Local RAG)</span>
-      </div>
-      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-        <input type="text" id="wiki-search-input" placeholder="Query memory, directives, runbooks, or decisions (e.g. 'runner status', 'tenant isolation', 'rebac')..." 
-               style="flex: 1; min-width: 260px; padding: 11px 16px; background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); border-radius: 8px; color: #fff; font-size: 0.9rem;"
-               onkeydown="if(event.key==='Enter') executeSemanticSearch()">
-        <button onclick="executeSemanticSearch()" 
-                style="background: var(--status-blue); color: #fff; border: none; padding: 11px 22px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: var(--transition-smooth);">
-          Search Memory
-        </button>
-      </div>
-      <div id="wiki-search-results" style="margin-top: 16px; display: none;"></div>
+    <!-- Always-available semantic memory search -->
+    <div class="search-bar">
+      <input type="text" id="wiki-search-input"
+             placeholder="Search memory, decisions, runbooks (Ollama nomic-embed-text)..."
+             onkeydown="if(event.key==='Enter') executeSemanticSearch()">
+      <button type="button" onclick="executeSemanticSearch()">Search</button>
+    </div>
+    <div id="wiki-search-results" class="card"></div>
+
+    <!-- 4 hash-routed tabs -->
+    <div class="tab-bar" role="tablist" aria-label="Wiki sections">
+      <button class="tab-btn active" type="button" data-tab="start" onclick="setWikiTab('start')">🚀 Start Here</button>
+      <button class="tab-btn" type="button" data-tab="sec-atlas" onclick="setWikiTab('sec-atlas')">🗺️ Architecture</button>
+      <button class="tab-btn" type="button" data-tab="sec-harness" onclick="setWikiTab('sec-harness')">🛡️ Harness</button>
+      <button class="tab-btn" type="button" data-tab="docs" onclick="setWikiTab('docs')">📄 Docs &amp; Runbooks</button>
     </div>
 
-    <!-- Navigation Pills -->
-    <div class="filter-pills">
-      <button class="filter-pill active" onclick="filterSection('all', this)">🌟 All Topics</button>
-      <button class="filter-pill" onclick="filterSection('atlas', this)">🗺️ Interactive Visuals</button>
-      <button class="filter-pill" onclick="filterSection('restructure', this)">🏛️ Strategic Operating Model</button>
-      <button class="filter-pill" onclick="filterSection('portals', this)">🔑 Portals & Access</button>
-      <button class="filter-pill" onclick="filterSection('agents', this)">🧭 Agents & Delegation</button>
-      <button class="filter-pill" onclick="filterSection('dataflow', this)">🔀 Data Flow Map</button>
-      <button class="filter-pill" onclick="filterSection('harness', this)">🛡️ Harness Coverage</button>
-      <button class="filter-pill" onclick="filterSection('usage', this)">💬 Team Chat &amp; Monitoring</button>
-      <button class="filter-pill" onclick="filterSection('business', this)">💼 Business & Unit Economics</button>
-      <button class="filter-pill" onclick="filterSection('memory', this)">🧠 4-Tier Memory & Context</button>
-      <button class="filter-pill" onclick="filterSection('aidev', this)">💻 AI Developers Playbook</button>
-      <button class="filter-pill" onclick="filterSection('devops', this)">🛠️ DevOps & Runtime</button>
-      <button class="filter-pill" onclick="filterSection('tips', this)">💡 Pro Tips & Invariants</button>
-    </div>
-
-    <!-- Section: Archify-Style Interactive Architecture Atlas -->
-    <section class="wiki-card section-topic" id="sec-atlas">
-      <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px;">
-        <h2 style="margin-bottom:4px;"><span>🗺️</span> Interactive Architecture Atlas</h2>
-        <span class="badge badge-blue">Self-contained SVG · Path Trace · Exportable</span>
+    <!-- ==================== TAB 1: START HERE ==================== -->
+    <section class="tab-panel active" id="start" aria-label="Start Here">
+      <div class="card">
+        <h2><span>🔑</span> Portals &amp; Ingress</h2>
+        <div class="table-wrap">
+          <table class="wiki-table">
+            <thead>
+              <tr><th>Portal</th><th>Local</th><th>Public (Tunnel)</th><th>User</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Team Arunachala</strong></td>
+                <td><code>:8787</code></td>
+                <td><code>team.mytestbed.tech</code></td>
+                <td><code>sriad</code></td>
+                <td><span class="badge badge-blue">Operator</span> Strategy, dispatch, ClickUp &amp; task board</td>
+              </tr>
+              <tr>
+                <td><strong>Drisyon AI</strong></td>
+                <td><code>:8788</code></td>
+                <td><code>drisyon.mytestbed.tech</code></td>
+                <td><code>drisyon</code></td>
+                <td><span class="badge badge-green">Client Tenant</span> Isolated workspace, zero-credential IaC</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin:10px 0 0;">Public traffic passes Cloudflare Access SSO + origin RS256 JWT check (<code>access-auth.js</code>); localhost bypasses outer auth for local daemons.</p>
       </div>
-      <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-bottom: 6px;">
-        Interactive visual explorer inspired by <code>archify.si</code> — click any node to isolate its upstream/downstream path and inspect real repository files, ports, and feature flags (updated through commit <code>05ecf03</code>).
-      </p>
 
-      <div class="arch-shell" id="arch-shell">
-        <div class="arch-toolbar">
-          <div class="arch-tabs" role="tablist" aria-label="Architecture diagram views">
-            <button class="arch-btn active" data-arch-view="architecture" type="button">System Architecture</button>
-            <button class="arch-btn" data-arch-view="dataflow" type="button">Request Flow</button>
-            <button class="arch-btn" data-arch-view="langgraph" type="button">LangGraph HITL &amp; Eval Loop</button>
-            <button class="arch-btn" data-arch-view="harness" type="button">Harness 8-Pillar Map</button>
+      <div class="card">
+        <h2><span>🧭</span> Jump to Live Surfaces</h2>
+        <div class="jump-grid">
+          <a class="jump-card" href="/team"><strong>👥 Team &amp; Org Chart</strong><span>Outcome pods, live telemetry &amp; Archify tree</span></a>
+          <a class="jump-card" href="/agents"><strong>🤖 Ask Agents</strong><span>Local Ollama chat &amp; approvals</span></a>
+          <a class="jump-card" href="/evals"><strong>🧪 Evals &amp; Harness Lab</strong><span>Golden tasks &amp; regression scores</span></a>
+          <a class="jump-card" href="/context"><strong>🧠 Context &amp; Memory</strong><span>4-tier memory &amp; Supabase sync</span></a>
+          <a class="jump-card" href="/costing"><strong>📊 Costing &amp; Economics</strong><span>Token ledger &amp; gross margins</span></a>
+          <a class="jump-card" href="/invoicing"><strong>💼 Client Portal</strong><span>Milestones &amp; audit hashes</span></a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>💡</span> Core Invariants</h2>
+        <div class="inv-grid">
+          <div class="inv-item"><strong style="color:var(--status-green);">DEC-005 · Evidence Over Assertion</strong>Every QA pass requires real test output in <code>evidence_refs</code>. Unverified passes auto-fail.</div>
+          <div class="inv-item"><strong style="color:var(--status-blue);">DEC-001 · Zero Prod Credentials</strong>Drisyon outputs code/IaC only; client CI executes it. Zero prod secrets in repo.</div>
+          <div class="inv-item"><strong style="color:#c084fc;">No Direct Push by Agents</strong>Agents commit in isolated worktrees; pollers push branches and open PRs.</div>
+          <div class="inv-item"><strong style="color:var(--status-amber);">Compact Memory (&lt; 400 chars)</strong>Single-topic entries maximize cosine similarity and keep diff context lean.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ARCHITECTURE (ARCHIFY) ==================== -->
+    <section class="tab-panel" id="sec-atlas" aria-label="Architecture Diagrams">
+      <div class="card">
+        <div class="arch-bar">
+          <div>
+            <h2 style="margin:0;"><span>🗺️</span> Verified Archify Diagrams</h2>
+            <p class="muted" style="margin:3px 0 0;">Source-pinned standalone HTML artifacts · Press <code>Shift+E</code> inside any diagram to edit offline.</p>
           </div>
           <div class="arch-actions">
-            <button class="arch-btn" id="arch-reset-btn" type="button">Reset Selection</button>
-            <button class="arch-btn" id="arch-theme-btn" type="button">Light Canvas</button>
-            <button class="arch-btn" id="arch-export-btn" type="button">Export SVG</button>
+            <a id="archify-json-link" href="/docs/HLD.md" target="_blank" rel="noopener">Source Doc ↗</a>
+            <a id="archify-open-link" href="/docs/diagrams/arunachala-hld.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
           </div>
         </div>
-        <div class="arch-tracebar">
-          <span>Trace path:</span>
-          <div class="arch-traces" id="arch-traces"></div>
+        <div class="arch-tabs" role="tablist" aria-label="Archify diagrams">
+          <button class="arch-btn active" type="button" data-src="/docs/diagrams/arunachala-hld.html" data-doc="/docs/HLD.md" onclick="switchArchify(this)">System Architecture (HLD)</button>
+          <button class="arch-btn" type="button" data-src="/docs/diagrams/openclaw-clickup-wiring.html" data-doc="/docs/CLICKUP_OPENCLAW_WIRING.md" onclick="switchArchify(this)">OpenClaw ↔ ClickUp</button>
+          <button class="arch-btn" type="button" data-src="/docs/diagrams/arunachala-org-chart.html" data-doc="/team" onclick="switchArchify(this)">Team &amp; Agent Org Chart</button>
+          <button class="arch-btn" type="button" data-src="/docs/diagrams/arunachala-supabase.html" data-doc="/docs/HLD.md" onclick="switchArchify(this)">Supabase Schema (ERD)</button>
+          <button class="arch-btn" type="button" data-src="/docs/diagrams/approvals-eval-gate.html" data-doc="/docs/ONLINE_EVAL_GATE.md" onclick="switchArchify(this)">Approvals &amp; Eval Gate</button>
         </div>
-        <div class="arch-body">
-          <div class="arch-canvas-wrap">
-            <svg id="arch-svg" class="arch-svg" viewBox="0 0 920 460" role="img" aria-label="Interactive system architecture diagram"></svg>
+        <iframe id="archify-frame" class="arch-frame" style="margin-top:12px;"
+                data-src="/docs/diagrams/arunachala-hld.html"
+                title="Verified Archify diagram" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HARNESS ==================== -->
+    <section class="tab-panel" id="sec-harness" aria-label="Harness Coverage">
+      <div class="card">
+        <div class="arch-bar">
+          <div>
+            <h2 style="margin:0;"><span>🛡️</span> Harness Coverage — 8 Reliability Pillars</h2>
+            <p class="muted" style="margin:3px 0 0;"><strong>Agent = LLM + Harness.</strong> Live mapping across runtime, sandbox, eval gate, safety, and cost tracking.</p>
           </div>
-          <aside class="arch-inspector" id="arch-inspector" aria-live="polite"></aside>
+          <div class="arch-actions">
+            <a href="/evals">Open Evals Lab →</a>
+            <a href="/docs/diagrams/approvals-eval-gate.html" target="_blank" rel="noopener">Eval Gate Diagram ↗</a>
+          </div>
         </div>
-        <div class="arch-legend">
-          <span><i class="arch-dot" style="background:#38bdf8;"></i>Ingress / Portal</span>
-          <span><i class="arch-dot" style="background:#a78bfa;"></i>Orchestration / LangGraph</span>
-          <span><i class="arch-dot" style="background:#34d399;"></i>Execution / Sandbox</span>
-          <span><i class="arch-dot" style="background:#fbbf24;"></i>Local Models / Data</span>
-          <span><i class="arch-dot" style="background:#f87171;"></i>Safety / Eval Gate</span>
-        </div>
+        <div class="harness-grid" id="harness-grid"></div>
+        <p class="muted" style="margin:14px 0 0;">
+          Details: <a class="doc-link" href="/docs/ONLINE_EVAL_GATE.md" target="_blank" rel="noopener">docs/ONLINE_EVAL_GATE.md</a> ·
+          <a class="doc-link" href="/docs/APPROVALS.md" target="_blank" rel="noopener">docs/APPROVALS.md</a>
+        </p>
       </div>
     </section>
 
-    <!-- Section: Strategic Operating Model & Decision Rights Governance -->
-    <section class="wiki-card section-topic" id="sec-restructure">
-      <h2><span>🏛️</span> Strategic Architecture: 2026 Agentic Operating Model &amp; Decision Rights</h2>
-      <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-top: -6px; margin-bottom: 16px;">
-        Enterprise framework for managing autonomous engineering swarms, sovereign HITL oversight, and margin governance.
-      </p>
-
-      <div class="warning-box">
-        <strong>⚠️ The Breakdown of Legacy Agile &amp; 3-Column Boards:</strong> Traditional pyramids and passive 3-column boards (To-Do / In Progress / Done) were designed for human communication latency. When autonomous agents generate, test, and scan code in seconds, binary status models create a "Review Queue Black Box" where humans become the latency bottleneck or agents suffer from unmonitored autonomy drift.
-      </div>
-
-      <div class="grid-2">
-        <div class="inner-panel">
-          <h3 style="color: var(--status-blue); font-size: 0.95rem; margin-bottom: 8px;">1. The 3 Outcome Pods (Bain Model)</h3>
-          <p style="font-size: 0.8rem; line-height: 1.5; color: #cbd5e1;">Instead of disconnected individual personas, specialists are grouped into cross-functional pods aligned with business outcomes:</p>
-          <ul style="font-size: 0.8rem; line-height: 1.6; padding-left: 18px; color: var(--color-text-muted);">
-            <li><strong style="color: #fff;">Pod A: Revenue &amp; Deals</strong> (<code>bizdev</code>, <code>cfo</code>, <code>marketing</code>) — SOW generation, margin protection (&ge; 85%), and proof-of-work case studies.</li>
-            <li><strong style="color: #fff;">Pod B: Core Architecture &amp; Build</strong> (<code>tech</code>, <code>doc</code>, <code>infra</code>) — AST refactoring, local Apple Silicon Metal loops, and cognitive memory.</li>
-            <li><strong style="color: #fff;">Pod C: Verification &amp; Trust</strong> (<code>sec</code> / Mantis, <code>qa</code>) — Continuous ReBAC auditing, 19-skill AppSec sweeps, and test regression gates.</li>
-          </ul>
-        </div>
-        <div class="inner-panel">
-          <h3 style="color: var(--status-green); font-size: 0.95rem; margin-bottom: 8px;">2. Explicit Decision Rights (Deloitte / Bain)</h3>
-          <p style="font-size: 0.8rem; line-height: 1.5; color: #cbd5e1;">Every ticket and card on the board has clear authority bounds to avoid review fatigue:</p>
-          <ul style="font-size: 0.8rem; line-height: 1.6; padding-left: 18px; color: var(--color-text-muted);">
-            <li><span class="badge badge-green" style="font-size:0.65rem;">🟢 Autonomous (Agent-Led)</span> Reversible low-risk actions (test fixes, AST linting, initial security sweeps) auto-advance on clean exit.</li>
-            <li><span class="badge badge-blue" style="font-size:0.65rem;">🟡 Shared (Co-Pilot)</span> Strategic engineering choices (library selection, SOW estimates) drafted by agent, confirmed by lead.</li>
-            <li><span class="badge" style="font-size:0.65rem; background:rgba(239,68,68,0.2); color:#fca5a5; border:1px solid rgba(239,68,68,0.4);">🔴 Sovereign (Human-Veto)</span> High-stakes actions (main branch merge, invoice broadcast, production release) require 1-click operator signoff.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="tip-box">
-        <strong>⚡ 6-Stage Autonomous Delivery Pipeline:</strong><br>
-        <code>1. Intake &amp; Triage</code> &rarr; <code>2. Scope &amp; FinOps Gate</code> &rarr; <code>3. Autonomous Execution Zone</code> &rarr; <code>4. Automated Evals &amp; AppSec</code> &rarr; <code>5. Sovereign HITL Review</code> &rarr; <code>6. Delivered &amp; Invoiced</code>.
-      </div>
-    </section>
-
-    <!-- Section: Access Portals -->
-    <section class="wiki-card section-topic" id="sec-portals">
-      <h2><span>🔑</span> Portal Credentials & Ingress Endpoints</h2>
-      <p>The stack operates two concurrent isolated dashboard instances under PM2 on the Apple Silicon Mac Studio:</p>
-      
-      <div class="table-wrap">
-        <table class="wiki-table">
-          <thead>
-            <tr>
-              <th>Portal</th>
-              <th>Local URL</th>
-              <th>Public URL (Cloudflare)</th>
-              <th>Username</th>
-              <th>Password</th>
-              <th>Designated Purpose</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Team Arunachala</strong></td>
-              <td><code>http://localhost:8787</code></td>
-              <td><code>https://team.mytestbed.tech</code></td>
-              <td><code>sriad</code></td>
-              <td><code>AUTH_PASSWORD</code> (secrets file)</td>
-              <td><span class="badge badge-blue">Operator Control</span> Primary workstation for strategy, agent dispatch, and team task tracking.</td>
-            </tr>
-            <tr>
-              <td><strong>Drisyon AI</strong></td>
-              <td><code>http://localhost:8788</code></td>
-              <td><code>https://drisyon.mytestbed.tech</code></td>
-              <td><code>drisyon</code></td>
-              <td><code>AUTH_PASSWORD</code> (<code>.env.drisyon</code> / secrets file)</td>
-              <td><span class="badge badge-green">Autonomous Agency</span> Multi-tenant client workspace, isolated memory boundaries, zero-credential IaC.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="tip-box">
-        <strong>💡 Multi-Hop Security:</strong> Both portals authenticate via signed HMAC-SHA256 session cookies (valid 7 days). Localhost connections bypass outer auth, while public requests through Cloudflare Tunnels enforce authenticated session validation.
-      </div>
-    </section>
-
-    <!-- Section: Agents & Hierarchy -->
-    <section class="wiki-card section-topic" id="sec-agents">
-      <h2><span>🧭</span> Main Agent &amp; Subagent Hierarchy</h2>
-      <p>All human directives enter through the <strong>Main Agent (🧭 Arunachala Ramana)</strong> and are coordinated through the governance layer before delegation to specialized personas and execution engines:</p>
-
-      <div class="grid-2">
-        <div class="inner-panel">
-          <h3 style="color: #f59e0b; margin-top: 0;">🖇️ Paperclip (PMO &amp; Governance)</h3>
-          <p><strong>Responsibility:</strong> Workforce matrix, token cost caps, human-in-the-loop gates, task Kanban synchronization with <code>04_internal/TASKS.md</code>, and ReBAC boundary enforcement.</p>
-          <p><strong>Engine:</strong> Local Node.js controller &amp; Supabase session bridge.</p>
-          <p><strong>Best For:</strong> Enforcing budget limits, validating operator authorization, managing hired workforce state.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">🦁 OpenClaw (Gateway &amp; MCP Router)</h3>
-          <p><strong>Responsibility:</strong> Omni-channel communication bridge, MCP tool protocol router, Stdio/TCP execution sandbox on port 18789.</p>
-          <p><strong>Config:</strong> <code>openclaw.json</code> (16 registered tool schemas).</p>
-          <p><strong>Best For:</strong> Sandboxing tool execution, routing requests across CLI and MCP endpoints.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #67e8f9; margin-top: 0;">🧭 Arunachala Ramana (Main Agent &amp; PO)</h3>
-          <p><strong>Persona:</strong> Calm, strategic, practical, precise.</p>
-          <p><strong>Responsibility:</strong> High-level system strategy, backlog prioritization, gating decisions, subagent orchestration, and human operator communication.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code> (128k context) via local Ollama Metal acceleration.</p>
-          <p><strong>Best For:</strong> Complex feature roadmaps, architecture trade-offs, orchestrating multi-agent tasks.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #60a5fa; margin-top: 0;">💻 Tech Lead &amp; Architect (<code>tech</code>)</h3>
-          <p><strong>Responsibility:</strong> System architectures, code implementation, surgical refactors, AST diff analysis, and debugging.</p>
-          <p><strong>Model:</strong> <code>qwen2.5-coder:3b</code> (32k context, tool calling enabled).</p>
-          <p><strong>Tools:</strong> <code>view_file</code>, <code>replace_file_content</code>, <code>grep_search</code>, <code>find_by_name</code>.</p>
-          <p><strong>Best For:</strong> Writing backend APIs, refactoring code, fixing logic bugs, implementing auth middleware.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #4ade80; margin-top: 0;">🧪 QA Lead &amp; Verification (<code>qa</code>)</h3>
-          <p><strong>Responsibility:</strong> Pre-commit checks, automated unit test execution, regression suites, lint sweeps.</p>
-          <p><strong>Model:</strong> <code>qwen2.5-coder:3b</code>.</p>
-          <p><strong>Tools:</strong> <code>run_command (npm test)</code>, <code>view_file</code>, <code>test_evaluator</code>.</p>
-          <p><strong>Best For:</strong> Verifying test coverage (Invariant DEC-005: Evidence Over Assertion), running regression tests.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #fb923c; margin-top: 0;">🛡️ AppSec Specialist (<code>sec</code> / Mantis)</h3>
-          <p><strong>Responsibility:</strong> Autonomous vulnerability scanning, CVE reproduction, ReBAC access boundary auditing, zero-dependency validation.</p>
-          <p><strong>Model:</strong> <code>qwen2.5-coder:3b</code> + Google Mantis (19 AppSec skills).</p>
-          <p><strong>Tools:</strong> <code>mantis_scan</code>, <code>cve_reproduce</code>, <code>rebac_verify</code>, <code>audit_inspect</code>.</p>
-          <p><strong>Best For:</strong> Finding permission leaks, auditing API endpoints, testing JWT/HMAC token forgery resilience.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #facc15; margin-top: 0;">🛠️ DevOps &amp; Infrastructure (<code>infra</code>)</h3>
-          <p><strong>Responsibility:</strong> Container lifecycle, Ollama Metal GPU mappings, PM2 process supervision, and Cloudflare tunnels.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code>.</p>
-          <p><strong>Tools:</strong> <code>docker-compose</code>, <code>cloudflared</code>, <code>pm2</code>, <code>bash / zsh</code>.</p>
-          <p><strong>Best For:</strong> PM2 daemon restarts, Cloudflare tunnel routing, Metal GPU telemetry, port collision resolution.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #ec4899; margin-top: 0;">📝 Doc Scribe (<code>doc</code>)</h3>
-          <p><strong>Responsibility:</strong> Project memory maintenance, changelog logs, task completion tracking, and keeping daily diary files up to date.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code>.</p>
-          <p><strong>Tools:</strong> <code>write_to_file</code>, <code>view_file</code>, <code>list_dir</code>.</p>
-          <p><strong>Best For:</strong> Updating <code>MEMORY.md</code>, daily milestone logs, architectural decision records.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #a78bfa; margin-top: 0;">🐍 Hermes Local Reasoning Runner (<code>hermes</code>)</h3>
-          <p><strong>Responsibility:</strong> Autonomous local reasoning loops running directly on local Ollama weights with zero API cost.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code> / <code>qwen2.5-coder:3b</code>.</p>
-          <p><strong>Tools:</strong> Local terminal execution, cognitive chain-of-thought logging.</p>
-          <p><strong>Best For:</strong> Quick scratchpad calculations, local-first code sanity checks, zero-cost fast iterations.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">💰 Revenue & Deals Lead (<code>bizdev</code>)</h3>
-          <p><strong>Responsibility:</strong> Inbound client RFP evaluation, Statement of Work (SOW) drafting, project milestone pricing, and client onboarding into isolated tenant partitions.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code> (128k context).</p>
-          <p><strong>Best For:</strong> Scoping client deliverables, drafting commercial proposals, structuring profitable agency contracts.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #f472b6; margin-top: 0;">📢 DevRel & Growth Marketing (<code>marketing</code>)</h3>
-          <p><strong>Responsibility:</strong> Translating engineering wins into public thought leadership, technical case studies, and driving inbound developer leads across Nostr, X, and LinkedIn.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code>.</p>
-          <p><strong>Best For:</strong> Writing architecture teardowns, publishing proof-of-work case studies, community distribution.</p>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">📊 AI Unit Economics Controller (<code>cfo</code>)</h3>
-          <p><strong>Responsibility:</strong> Auditing token consumption, tracking local-first compute vs frontier API spend, and ensuring every client project maintains 80-90% gross profit margins.</p>
-          <p><strong>Model:</strong> <code>gemma3:4b</code>.</p>
-          <p><strong>Best For:</strong> Token spend auditing, unit economics modeling, client margin optimization.</p>
-        </div>
-
-        <div class="inner-panel" style="grid-column: 1 / -1;">
-          <h3 style="color: #38bdf8; margin-top: 0;">👐 OpenHands Canvas Sandbox (<code>openhands</code>)</h3>
-          <p><strong>Responsibility:</strong> Containerized full-stack development sandbox with interactive web canvas on Port 3000.</p>
-          <p><strong>Access URL:</strong> <code>http://127.0.0.1:3000/</code></p>
-          <p><strong>Tools:</strong> Isolated Docker filesystem, browser preview, multi-file code editing workspace.</p>
-          <p><strong>Best For:</strong> Large end-to-end frontend/backend scaffolding tasks requiring visual browser inspection.</p>
-        </div>
-      </div>
-
-      <h3 style="margin-top: 24px;">🎯 Task Routing & Delegation Matrix</h3>
-      <p>Use the following table to match operator goals with the right agent and prompt template:</p>
-
-      <div class="table-wrap">
-        <table class="wiki-table">
-          <thead>
-            <tr>
-              <th>Target Agent</th>
-              <th>Task Category</th>
-              <th>Example Operator Prompt</th>
-              <th>Expected Output / Artifact</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>🧭 Arunachala (PO)</strong></td>
-              <td>Architecture & Strategy</td>
-              <td><code>"Analyze trade-offs between Redis vs in-memory Map for session caching on Apple Silicon M5 Max."</code></td>
-              <td>Technical ADR (Architecture Decision Record) with performance benchmarks.</td>
-            </tr>
-            <tr>
-              <td><strong>💻 Tech Lead (<code>tech</code>)</strong></td>
-              <td>Feature Implementation</td>
-              <td><code>"Implement sliding session cookie expiration in auth.js with HMAC-SHA256 signatures."</code></td>
-              <td>Clean code diff + updated helper functions with zero external dependencies.</td>
-            </tr>
-            <tr>
-              <td><strong>🧪 QA Lead (<code>qa</code>)</strong></td>
-              <td>Test & Verification</td>
-              <td><code>"Run the full unit test suite and verify that all edge cases for expired tokens fail closed."</code></td>
-              <td>Evidence log showing <code>ℹ pass 50 ℹ fail 0</code> (Invariant DEC-005 compliant).</td>
-            </tr>
-            <tr>
-              <td><strong>🛡️ AppSec (Mantis)</strong></td>
-              <td>Security & Access Audit</td>
-              <td><code>"Audit all /api endpoints for ReBAC authorization and test for tenant memory isolation leaks."</code></td>
-              <td>Vulnerability scan report + reproduction script + verified remediation diff.</td>
-            </tr>
-            <tr>
-              <td><strong>🛠️ DevOps (<code>infra</code>)</strong></td>
-              <td>Process & Ingress Ops</td>
-              <td><code>"Check PM2 process health, verify Ollama Metal latency, and ensure Cloudflare tunnel routes both domains."</code></td>
-              <td>PM2 status dump + latency histogram + tunnel ingress table.</td>
-            </tr>
-            <tr>
-              <td><strong>💰 BizDev Lead (<code>bizdev</code>)</strong></td>
-              <td>Client RFP & SOW Scoping</td>
-              <td><code>"Analyze client requirements for an enterprise ReBAC auth system and generate a 14-day milestone SOW."</code></td>
-              <td>Structured Statement of Work (SOW) + milestone budget estimate.</td>
-            </tr>
-            <tr>
-              <td><strong>📢 Growth & DevRel (<code>marketing</code>)</strong></td>
-              <td>Proof-of-Work Distribution</td>
-              <td><code>"Draft an architectural teardown of our Apple Silicon M5 Max Metal GPU acceleration for Nostr and Twitter."</code></td>
-              <td>Technical blog post + multi-thread social broadcast bundle.</td>
-            </tr>
-            <tr>
-              <td><strong>📊 Finance Controller (<code>cfo</code>)</strong></td>
-              <td>Margin & Unit Economics</td>
-              <td><code>"Audit token consumption for client project alpha and calculate gross profit margin vs invoice amount."</code></td>
-              <td>Profitability ledger showing token burn vs revenue (target: &gt; 85% gross margin).</td>
-            </tr>
-            <tr>
-              <td><strong>👐 OpenHands</strong></td>
-              <td>Visual UI / Sandboxed Build</td>
-              <td><code>"Build an interactive telemetry widget in the Canvas sandbox and preview on port 3000."</code></td>
-              <td>Live preview in OpenHands Canvas + exportable frontend bundle.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Section: How to Talk to the Team & Monitor Operations -->
-    <section class="wiki-card section-topic" id="sec-usage">
-      <h2><span>💬</span> How to Talk to the Team &amp; Monitor Operations</h2>
-      <p>The workspace provides multiple omni-channel interfaces to direct autonomous agents and maintain 100% operational visibility:</p>
-
-      <div class="inner-panel" style="margin-bottom: 20px;">
-        <h3 style="color: #38bdf8; margin-top: 0;">🗣️ 1. Direct Communicator (Agents Board)</h3>
-        <p>In the <strong>👥 Agents Board</strong> tab, select any persona card to open an active session. Prompts are processed locally on the Apple Silicon Metal GPU with zero external API latency or costs:</p>
+    <!-- ==================== TAB 4: DOCS & RUNBOOKS ==================== -->
+    <section class="tab-panel" id="docs" aria-label="Docs and Runbooks">
+      <div class="card">
+        <h2><span>📄</span> Canonical Docs Index (<code>docs/*.md</code>)</h2>
+        <p class="muted" style="margin:0 0 8px;">Single source of truth for prose &amp; specs — click any file to open.</p>
         <div class="table-wrap">
           <table class="wiki-table">
-            <thead>
-              <tr>
-                <th>Agent Persona</th>
-                <th>Role in Agency</th>
-                <th>Example Directive to Send</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Area</th><th>Document</th><th>What It Covers</th></tr></thead>
             <tbody>
-              <tr>
-                <td><strong>🧭 Arunachala Ramana (<code>po</code>)</strong></td>
-                <td>Product Owner &amp; Strategy</td>
-                <td><code>"Review our current sprint progress and prioritize the top 3 backlog tasks for client sign-off."</code></td>
-              </tr>
-              <tr>
-                <td><strong>💼 Vikram Patel (<code>bizdev</code>)</strong></td>
-                <td>Revenue &amp; Client Deals</td>
-                <td><code>"Draft an enterprise statement of work for an AppSec audit and continuous PM2 monitoring retainer."</code></td>
-              </tr>
-              <tr>
-                <td><strong>📢 Priya Nair (<code>marketing</code>)</strong></td>
-                <td>DevRel &amp; Growth</td>
-                <td><code>"Compose a technical case study on how we achieved 99.8% gross margins using local Apple Silicon Metal GPU."</code></td>
-              </tr>
-              <tr>
-                <td><strong>📊 Ananya Sundaram (<code>cfo</code>)</strong></td>
-                <td>Unit Economics &amp; Margins</td>
-                <td><code>"Audit our ai-calls.jsonl ledger for today and verify our gross margin on the latest deliverable."</code></td>
-              </tr>
-              <tr>
-                <td><strong>💻 Tech Lead (<code>tech</code>)</strong></td>
-                <td>Architecture &amp; Code</td>
-                <td><code>"Refactor the session authentication middleware to validate HMAC tokens across both domains."</code></td>
-              </tr>
-              <tr>
-                <td><strong>🧪 QA Lead (<code>qa</code>)</strong></td>
-                <td>Verification &amp; Tests</td>
-                <td><code>"Run the full regression test suite (npm test) and verify zero regressions before commit."</code></td>
-              </tr>
-              <tr>
-                <td><strong>🛡️ Mantis Lead (<code>sec</code>)</strong></td>
-                <td>AppSec &amp; Exploits</td>
-                <td><code>"Execute a 19-skill security scan against server.js and report any ReBAC authorization bypasses."</code></td>
-              </tr>
-              <tr>
-                <td><strong>🛠️ DevOps Lead (<code>infra</code>)</strong></td>
-                <td>PM2 &amp; Infrastructure</td>
-                <td><code>"Inspect PM2 process health, check memory usage, and confirm cloudflared tunnel uptime."</code></td>
-              </tr>
+              <tr><td>Architecture</td><td><a class="doc-link" href="/docs/HLD.md" target="_blank" rel="noopener">docs/HLD.md</a></td><td>System context, flows, Supabase schema, security, API surface</td></tr>
+              <tr><td>Manual</td><td><a class="doc-link" href="/docs/WIKI.md" target="_blank" rel="noopener">docs/WIKI.md</a></td><td>Full agency manual &amp; Archify SVG previews</td></tr>
+              <tr><td>Approvals</td><td><a class="doc-link" href="/docs/APPROVALS.md" target="_blank" rel="noopener">docs/APPROVALS.md</a></td><td>Levels (<code>review|ask|edits|auto</code>), cards, fail-closed MCP broker</td></tr>
+              <tr><td>Eval Gate</td><td><a class="doc-link" href="/docs/ONLINE_EVAL_GATE.md" target="_blank" rel="noopener">docs/ONLINE_EVAL_GATE.md</a></td><td>Shadow scoring, tier-aware gating, unified <code>trace_id</code></td></tr>
+              <tr><td>OpenClaw</td><td><a class="doc-link" href="/docs/OPENCLAW_WIRING.md" target="_blank" rel="noopener">docs/OPENCLAW_WIRING.md</a></td><td>Phase A/B/C loopback bridge &amp; exposure guardrails</td></tr>
+              <tr><td>ClickUp</td><td><a class="doc-link" href="/docs/CLICKUP_OPENCLAW_WIRING.md" target="_blank" rel="noopener">docs/CLICKUP_OPENCLAW_WIRING.md</a></td><td>Loopback HTTP contract, tag allowlist, poller flow</td></tr>
+              <tr><td>Product Specs</td><td><a class="doc-link" href="/docs/PRD.md" target="_blank" rel="noopener">docs/PRD.md</a> · <a class="doc-link" href="/docs/BRD.md" target="_blank" rel="noopener">docs/BRD.md</a> · <a class="doc-link" href="/docs/FRD.md" target="_blank" rel="noopener">docs/FRD.md</a></td><td>Product, business &amp; functional requirements</td></tr>
+              <tr><td>Onboarding</td><td><a class="doc-link" href="/docs/SETUP.md" target="_blank" rel="noopener">docs/SETUP.md</a> · <a class="doc-link" href="/docs/USER_GUIDE.md" target="_blank" rel="noopener">docs/USER_GUIDE.md</a></td><td>Install, configuration &amp; operator usage guide</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div class="inner-panel" style="margin-bottom: 20px;">
-        <h3 style="color: #00e676; margin-top: 0;">⚡ 2. Quick Dispatch (Autonomous Git Worktrees)</h3>
-        <p>Under the <strong>🧭 Agent Runs</strong> tab, the <strong>Quick Dispatch</strong> form allows you to assign actionable coding or auditing tasks directly to autonomous engines (<code>mantis</code>, <code>auto</code>, <code>claude</code>, <code>codex</code>, <code>hermes</code>):</p>
-        <ul>
-          <li><strong>Isolated Worktrees:</strong> Each run forks into an isolated git worktree (issue-queue runs use <code>agent/issue-&lt;n&gt;-&lt;timestamp&gt;</code>) so uncommitted changes never collide.</li>
-          <li><strong>Automated Test Gate (<code>auto</code>):</strong> Executes code changes on local models first; escalates to Claude Sonnet only if unit tests fail.</li>
-          <li><strong>Live Output Streaming:</strong> Click on any active run in the table to tail stdout/stderr execution logs in real time.</li>
-        </ul>
-      </div>
-
-      <div class="inner-panel" style="margin-bottom: 20px;">
-        <h3 style="color: #f59e0b; margin-top: 0;">👁️ 3. Full Operational Observability Suite</h3>
-        <div class="table-wrap">
-          <table class="wiki-table">
-            <thead>
-              <tr>
-                <th>View / Portal</th>
-                <th>Access Link</th>
-                <th>What You Can Inspect &amp; Control</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>📌 Kanban Board</strong></td>
-                <td><a href="/">Dashboard → Kanban</a></td>
-                <td>Interactive drag-and-drop board synced bi-directionally with local <code>TASKS.md</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>👐 OpenHands Canvas</strong></td>
-                <td><a href="/canvas/">Dashboard → Canvas</a></td>
-                <td>Interactive visual coding sandbox and terminal on port 3000.</td>
-              </tr>
-              <tr>
-                <td><strong>🗂️ Team Org Chart</strong></td>
-                <td><a href="/team.html">/team.html</a></td>
-                <td>5-Tier agency org chart + Tier 3c OpenClaw team (Scrum Master <code>product-scrum</code> every 3h, 10 verified agents on <code>openai/gpt-5.6-luna</code>, Telegram approval-gated) and <code>IssuePoller</code> watching <code>fuzzy-octo-eureka</code> &amp; <code>c2c</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>🛡️ Patrol Watchdog</strong></td>
-                <td><a href="/api/patrol/status">/api/patrol/status</a></td>
-                <td>Live telemetry from PM2 Process #7 running 6-hour Mantis sweeps and Monday 09:00 IST digests.</td>
-              </tr>
-              <tr>
-                <td><strong>💼 Client Portal &amp; Invoicing</strong></td>
-                <td><a href="/invoicing.html">/invoicing.html</a></td>
-                <td>Cryptographically verified milestones (<code>SHA256:...</code>), Mantis security badges, and printable PDF invoices.</td>
-              </tr>
-              <tr>
-                <td><strong>💰 Costing &amp; ROI Portal</strong></td>
-                <td><a href="/costing.html">/costing.html</a></td>
-                <td>Hardware power draw (~68W active), local vs cloud token matrix, and interactive ROI simulator.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="inner-panel">
-        <h3 style="color: #38bdf8; margin-top: 0;">💡 4. Interactive Micro-Tooltips</h3>
-        <p>Every major button, metric card, sidebar tab, and status indicator in the Operations Dashboard features interactive hover tooltips (<code>data-tooltip</code>). Simply hover over any element to view its underlying system capability, port number, or keyboard shortcut.</p>
-      </div>
-    </section>
-
-        <!-- Section: End-to-End Data Flow (User Query -> Agent -> Run -> Dashboard) -->
-    <section class="wiki-card section-topic" id="sec-dataflow">
-      <h2><span>🔀</span> End-to-End Data Flow — How a User Query Reaches an Agent</h2>
-      <p>Every task submitted from the dashboard or the CLI travels the same path. It is tagged with <strong>who asked</strong> (<code>AGENT_BY</code>) and <strong>which portal</strong> (<code>AGENT_PORTAL</code> = <code>team</code> | <code>drisyon</code>), dispatched by <code>orchestration/agent-dispatch.sh</code> into an isolated git worktree, and recorded in the shared <code>runs.jsonl</code> ledger. Each dashboard then reads back <em>only</em> its own portal's runs via <code>portal-scope.js</code> — a Drisyon teammate never sees the team's work, and vice versa.</p>
-
-      <div class="grid-2">
-        <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">1. Interactive Request Flow</h3>
-          <p style="font-size:0.82rem; color: var(--color-text-muted); margin-bottom:10px;">
-            The static ASCII map has been upgraded to the interactive <strong>Request Flow</strong> view inside the Architecture Atlas above — click below to open it and trace individual execution paths:
-          </p>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <button class="arch-btn active" type="button" onclick="jumpToArchView('dataflow', 'all')">Open Request Flow</button>
-            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'issue_pr')">Trace: Issue &rarr; PR</button>
-            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'blocked')">Trace: Unsafe Blocked</button>
-            <button class="arch-btn" type="button" onclick="jumpToArchView('dataflow', 'eval_retry')">Trace: Eval Gate Retry</button>
-            <button class="arch-btn" type="button" onclick="jumpToArchView('langgraph', 'all')">Open LangGraph HITL</button>
-          </div>
-          <div class="tip-box" style="margin:10px 0 0;">
-            <strong>Updated 2026-12-26 (<code>05ecf03</code>):</strong>
-            <code>issue-triage-graph.js</code> short-circuits unsafe issues before LLM nodes (<code>USE_LANGGRAPH=true</code>), <code>issue-poller.js</code> holds PR pushes below <code>POLLER_MIN_EVAL_SCORE=60</code>, and <code>POST /api/dev/loop</code> exposes the checkpointed HITL dev loop.
-          </div>
-        </div>
-        <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">2. Agent Routing &amp; Local Residency</h3>
-          <ul>
-            <li><strong>Two distinct routers:</strong> <code>orchestration/model-router.js</code> classifies task difficulty &rarr; agent tier (<code>hermes</code> / <code>claude</code> / <code>mantis</code> / <code>auto</code>); <code>lib/langchain/model-router.js</code> manages in-process Ollama fallback &amp; RAM residency.</li>
-            <li><strong>36GB M5 Max pinning:</strong> <code>gemma4:12b</code> (primary), <code>gemma3:4b</code> (fast), and <code>nomic-embed-text</code> (embed) stay warm with <code>keepAlive: '30m'</code>; cold fallbacks (<code>qwen3.5:4b</code>, <code>qwen2.5-coder:3b</code>) use <code>keepAlive: '0'</code>.</li>
-            <li><strong>Local-first runners:</strong> <code>hermes</code> runs boxed in Docker (<code>orchestration/hermes-agent-config.yaml</code>); <code>claude</code> runs with <code>claude-limit.js</code> fallback to free Hermes on usage limits.</li>
-            <li><strong>Live services:</strong> Ollama <code>:11434</code>, OpenHands <code>:3000</code> (via CanvasGate <code>:3001</code>), OpenClaw <code>:18789</code> (online per telemetry), Meilisearch <code>:7700</code>.</li>
-          </ul>
-          <h3 style="color: #f59e0b; margin-top: 16px;">3. Portal Isolation (P0.6)</h3>
-          <ul>
-            <li>Runs are tagged <code>portal=team|drisyon</code>; <code>scopedReader(readAllRuns, PORTAL)</code> returns only that portal's runs.</li>
-            <li>Per-portal state files: <code>*.drisyon.json</code> (the team portal keeps the original names).</li>
-            <li>Gate: <code>team.mytestbed.tech</code> has a Cloudflare Access SSO app; <code>drisyon.mytestbed.tech</code> stays blocked for tunnelled agent routes until <code>ACCESS_AUD</code> is set.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-<!-- Section: Harness Coverage — the 8 components of a reliable agent harness -->
-    <section class="wiki-card section-topic" id="sec-harness">
-      <h2><span>🛡️</span> Harness Coverage — The 8 Components of a Reliable Agent</h2>
-      <p style="color: var(--color-text-muted); font-size: 0.85rem; margin-top: -6px; margin-bottom: 16px;">
-        Framing after Krish Naik's "What is Harness Engineering?": <strong>Agent = LLM + Harness</strong> — a better
-        harness beats a better model. This maps the video's 8 components onto the live files in this repo (verified on
-        this branch) and flags where the harness is still thin.
-        <a href="/evals" style="color: var(--status-blue); text-decoration: none; font-weight: 600; margin-left: 6px;">Open interactive Eval &amp; Harness Lab →</a>
-      </p>
-
-      <div class="harness-grid" id="harness-grid"></div>
-      <div class="grid-2" style="margin-top:16px;">
-        <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">Harness Coverage Complete (8 / 8 Strong or Good)</h3>
-          <ul>
-            <li><strong>6 — Eval gate Phase A–C (DONE <code>05ecf03</code> / <code>8ac0ff2</code>).</strong> <code>orchestration/eval-gate.js</code> adds tier-aware <code>gateDecision()</code> (read-only shadow-only; <code>POLLER_EVAL_GATE_MODE=approval|flag|block</code>) with <code>approvals.js</code> review cards and CI golden-task grader validation.</li>
-            <li><strong>1 / 8 — Per-run budget &amp; unified trace (DONE <code>8ac0ff2</code>).</strong> <code>orchestration/budget-guard.js</code> (exit <code>43</code>) enforces opt-in token/cost/duration caps with automatic <code>.checkpoint.json</code> save; <code>claude-usage.mjs</code> + <code>hermes-usage.mjs</code> carry <code>trace_id</code> into <code>efficiencyByTrace()</code> on <code>/api/costs</code>.</li>
-            <li><strong>5 — Hermes live session resume (DONE <code>8ac0ff2</code>).</strong> <code>stream-log.js</code> captures plain-text <code>Session: local-*</code> headers at start so interrupted Hermes runs resume cleanly with <code>&lt;precompact_state&gt;</code> injection.</li>
-            <li><strong>4 — Sandboxing policy (DONE <code>1daa947</code>).</strong> Hermes runs Docker-boxed; host execution trust policy for <code>claude</code>/<code>codex</code> is explicitly documented in <code>CLAUDE.md</code>.</li>
-          </ul>
-        </div>
-        <div class="inner-panel">
-          <h3 style="color: #f59e0b; margin-top: 0;">Interactive View &amp; Grounding</h3>
-          <p style="font-size:0.84rem; color: var(--color-text-muted);">
-            Click any pillar card above to highlight its node inside the <strong>Harness 8-Pillar Map</strong> diagram, or jump straight to it:
-          </p>
-          <button class="arch-btn active" type="button" onclick="jumpToArchView('harness', 'all')">Open Harness 8-Pillar Map</button>
-          <ul style="margin-top:12px;">
-            <li>Overall coverage: <strong>~7.2 / 8 strong or good</strong> after closing the online eval-gate retry loop.</li>
-            <li>Design doc: <code>docs/ONLINE_EVAL_GATE.md</code>.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-<!-- Section: Business Model & Revenue Generation -->
-    <section class="wiki-card section-topic" id="sec-business">
-      <h2><span>💼</span> Agency Business Model & Unit Economics</h2>
-      <p>Drisyon AI operates on an <strong>asymmetric margin model</strong>: by executing code generation, refactoring, and test sweeps locally on the <strong>Apple Silicon M5 Max Metal GPU</strong>, delivery cost is virtually zero, generating <strong>85–95% gross profit margins</strong> on software deliverables.</p>
-
-      <div class="grid-2">
-        <div class="inner-panel">
-          <h3 style="color: #34d399; margin-top: 0;">💵 1. Revenue Streams</h3>
-          <ul>
-            <li><strong>Fixed-Scope Autonomous Sprints ($5,000 – $15,000):</strong> Turnkey delivery of APIs, auth layers, or refactors within 7–14 days.</li>
-            <li><strong>Dedicated Autonomous Engineering Pod ($8,000/mo retainer):</strong> Continuous sprint cycles with Tech Lead, QA, and Mantis AppSec dedicated to a client repo.</li>
-            <li><strong>Autonomous AppSec Audit Badge ($3,500/audit):</strong> Comprehensive 19-skill Google Mantis security scan + reproducible exploit diffs + verification certificate.</li>
-            <li><strong>Cybersecurity Practitioner Cohorts:</strong> 6-month, 90-hour intensive on enterprise security labs (FortiGate, Palo Alto, CrowdStrike, Seceon).</li>
-          </ul>
-          <div style="margin-top: 12px; padding: 10px 14px; background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px;">
-            <div style="font-weight: 700; color: #38bdf8; font-size: 0.82rem; display: flex; align-items: center; gap: 6px;">
-              <span>🎯</span> Active GTM Playbook: Cloud Security Cohort 01
-            </div>
-            <p style="font-size: 0.76rem; color: #cbd5e1; margin: 4px 0 8px 0; line-height: 1.4;">
-              Complete 30-seat enrollment strategy, B2B email scripts, webinar funnel, and technical screening rubric.
-            </p>
-            <a href="/docs/DRISYON_COHORT_01_ENROLLMENT_PLAYBOOK.md" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: #fff; background: #0284c7; padding: 4px 10px; border-radius: 6px; text-decoration: none; font-weight: 600;">
-              📄 Open 30-Seat Playbook →
-            </a>
-          </div>
-        </div>
-
-        <div class="inner-panel">
-          <h3 style="color: #38bdf8; margin-top: 0;">⚡ 2. The Asymmetric Margin Advantage</h3>
-          <div class="table-wrap">
-            <table class="wiki-table">
-              <thead>
-                <tr>
-                  <th>Cost Factor</th>
-                  <th>Cloud-Only Agency</th>
-                  <th>Drisyon AI Mesh (Local-First)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>Dev Iteration Spend</strong></td>
-                  <td>$500 – $2,000/sprint (OpenAI/Anthropic)</td>
-                  <td><strong>$0.00</strong> (Apple M5 Max Metal GPU)</td>
-                </tr>
-                <tr>
-                  <td><strong>Compute & Hardware Power</strong></td>
-                  <td>$2,450/mo (Cloud A100 GPU rental)</td>
-                  <td><strong>$7.34/mo</strong> (68W continuous Apple Silicon)</td>
-                </tr>
-                <tr>
-                  <td><strong>Escalation Tokens</strong></td>
-                  <td>100% of all turns billed</td>
-                  <td>&lt; 8% (Only on test regression failure)</td>
-                </tr>
-                <tr>
-                  <td><strong>Gross Profit Margin</strong></td>
-                  <td>50% – 65%</td>
-                  <td><strong>88% – 99.8%</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div style="margin-top: 14px;">
-            <a href="/costing.html" style="display: inline-flex; align-items: center; gap: 8px; color: #fff; background: rgba(0, 176, 255, 0.2); border: 1px solid var(--status-blue); padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; font-weight: 500;">
-              📊 Launch Interactive Costing & ROI Calculator Portal →
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <h3 style="margin-top: 20px;">🔄 The $10,000 Project Delivery Lifecycle</h3>
-      <p>How an inbound client request moves from lead to cash in the bank:</p>
-      
-      <div class="inner-panel" style="margin: 14px 0; background: rgba(0,0,0,0.35);">
-        <ol style="margin-left: 20px; line-height: 1.8; font-size: 0.88rem;">
-          <li><strong>Client Brief Ingestion:</strong> <code>bizdev</code> parses client RFP and generates a 14-day milestone SOW.</li>
-          <li><strong>Human-in-the-Loop Approval:</strong> Operator reviews SOW and sends client contract; collects 50% upfront deposit ($5,000).</li>
-          <li><strong>Tenant Partitioning:</strong> <code>onboard</code> provisions <code>tenant:&lt;client_id&gt;</code> in memory with isolated ReBAC rules.</li>
-          <li><strong>Local-First Development:</strong> <code>tech</code> implements features on local <code>qwen2.5-coder:3b</code> ($0 token cost).</li>
-          <li><strong>Evidence Verification (DEC-005):</strong> <code>qa</code> runs automated test suite; <code>sec</code> runs Mantis vulnerability sweep. Code cannot merge without passing evidence log.</li>
-          <li><strong>Interactive Client Preview:</strong> Project runs inside OpenHands Canvas sandbox on Port 3000 for client browser inspection.</li>
-          <li><strong>Delivery & Sign-Off:</strong> Operator delivers git bundle; client pays remaining 50% ($5,000).</li>
-          <li><strong>Margin Audit:</strong> <code>cfo</code> logs total compute cost (~$25 in tokens) and confirms <strong>99.7% delivery margin</strong>.</li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- Section: 4-Tier Memory -->
-    <section class="wiki-card section-topic" id="sec-memory">
-      <h2><span>🧠</span> 4-Tier Cognitive Memory & Shared Tables</h2>
-      <p>Institutional memory is preserved across reboots and agent runs through a multi-tiered memory architecture:</p>
-
-      <div class="table-wrap">
-        <table class="wiki-table">
-          <thead>
-            <tr>
-              <th>Tier</th>
-              <th>Scope & Persistence</th>
-              <th>Storage Mechanism</th>
-              <th>Example Content</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Tier 1: Working</strong></td>
-              <td>Ephemeral (single session)</td>
-              <td>In-memory Map buffer</td>
-              <td>Active terminal inputs, temporary tool outputs, recent bash commands.</td>
-            </tr>
-            <tr>
-              <td><strong>Tier 2: Episodic & Semantic</strong></td>
-              <td>Permanent, Vectorized</td>
-              <td><code>drisyon-memory.json</code> + <code>arunachala_memory</code></td>
-              <td>Technical solutions, API behavior notes, architectural patterns indexed by <code>nomic-embed-text</code>.</td>
-            </tr>
-            <tr>
-              <td><strong>Tier 3: Procedural Invariants</strong></td>
-              <td>Immutable Rules</td>
-              <td>Enforced in <code>memory-engine.js</code></td>
-              <td>DEC-001 (Zero prod credentials), DEC-005 (Evidence over assertion).</td>
-            </tr>
-            <tr>
-              <td><strong>Tier 4: Operator Alignment</strong></td>
-              <td>Permanent Log</td>
-              <td>Disk (<code>drisyon-memory.json</code>)</td>
-              <td>Operator directives ingested through <code>POST /api/team/dispatch</code>.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Automated Memory Context Injection (<code>dispatch-context.js</code>)</h3>
-      <p>Before any agent executes a task, the memory engine performs a semantic vector search and automatically prepends matching background context to the prompt (capped at ~400 tokens), preventing hallucinations and redundant troubleshooting.</p>
-    </section>
-
-    <!-- Section: AI Developers Playbook -->
-    <section class="wiki-card section-topic" id="sec-aidev">
-      <h2><span>💻</span> AI Developers Playbook</h2>
-      
-      <h3>1. Shared Context Memory Schema & Storage</h3>
-      <p>Institutional memory allows any agent to recall decisions made in previous runs. Entries are strictly partitioned by tenant and embedded using <code>nomic-embed-text</code>:</p>
-      
-      <div class="table-wrap">
-        <table class="wiki-table">
-          <thead>
-            <tr>
-              <th>Field</th>
-              <th>Type</th>
-              <th>Description</th>
-              <th>Example Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>tenantId</code></td>
-              <td>String</td>
-              <td>Tenant partition identifier (strictly isolated)</td>
-              <td><code>tenant:drisyon_core</code> / <code>tenant:opscore</code></td>
-            </tr>
-            <tr>
-              <td><code>category</code></td>
-              <td>Enum</td>
-              <td>Decision or artifact type</td>
-              <td><code>architecture_decision</code>, <code>bug_resolution</code>, <code>security_policy</code></td>
-            </tr>
-            <tr>
-              <td><code>title</code></td>
-              <td>String</td>
-              <td>High-level descriptive summary</td>
-              <td><code>"Sliding Session Cookie Expiry"</code></td>
-            </tr>
-            <tr>
-              <td><code>content</code></td>
-              <td>String</td>
-              <td>Target knowledge snippet (&lt; 400 chars for optimal retrieval density)</td>
-              <td><code>"Session cookies expire in 7 days; use /api/auth/me to refresh expiration. HttpOnly and SameSite=Lax."</code></td>
-            </tr>
-            <tr>
-              <td><code>tags</code></td>
-              <td>Array</td>
-              <td>Keyword taxonomy for secondary ranking</td>
-              <td><code>["auth", "cookies", "security"]</code></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>2. Storing Knowledge via REST API</h3>
-      <div class="code-block">
-curl -X POST http://127.0.0.1:8787/api/memory/store \
-  -H "Content-Type: application/json" \
-  -d '{
-    "tenantId": "tenant:drisyon_core",
-    "projectId": "auth_system",
-    "category": "architecture_decision",
-    "title": "Sliding Session Cookie Expiry",
-    "content": "Session cookies expire in 7 days; use /api/auth/me to refresh expiration. Cookies are HttpOnly and SameSite=Lax.",
-    "tags": ["auth", "cookies", "security"]
-  }'
-      </div>
-
-      <h3>3. Querying Memory via Vector Semantic Search</h3>
-      <div class="code-block">
-curl -s "http://127.0.0.1:8787/api/memory/search?q=How%20are%20tokens%20signed%20and%20verified" | jq .
-      </div>
-
-      <h3>4. Local-First Execution Protocol</h3>
-      <p>Configure <code>DISPATCH_LOCAL_FIRST=true</code> in <code>.env</code>. The dispatcher will execute tasks on the local <code>qwen2.5-coder:3b</code> model first. If and only if the test suite fails or regression breaks occur, it escalates to Claude, slashing external API costs by over 90%.</p>
-    </section>
-
-    <!-- Section: DevOps & Runtime -->
-    <section class="wiki-card section-topic" id="sec-devops">
-      <h2><span>🛠️</span> DevOps & Runtime Playbook</h2>
-
-      <h3>1. PM2 Process Supervision</h3>
-      <p>Never terminate processes with <code>kill -9</code> because PM2 will instantly restart them. Always manage via the supervisor:</p>
-      <div class="code-block">
-# Check status of all 7 running daemons
-pm2 ls
-
-# View real-time output logs
+      <div class="card">
+        <h2><span>🛠️</span> Quick Runbooks</h2>
+        <details class="runbook">
+          <summary>PM2 Process Supervision &amp; Reload</summary>
+          <div class="code-block">pm2 ls
 pm2 logs ArunachalaDashboard --lines 40
-
-# Restart specific services with updated environment variables
+npm run reload                 # reloads ArunachalaDashboard + DrisyonDashboard
 pm2 restart ArunachalaDashboard DrisyonDashboard ArunachalaTelemetry --update-env
-
-# Persist active configuration across system reboots
-pm2 save
-      </div>
-
-      <h3>2. Cloudflare Ingress Routing (<code>~/.cloudflared/config.yml</code>)</h3>
-      <div class="code-block">
-tunnel: d23b354e-faee-451b-a23b-6df6bdec117f
-credentials-file: /Users/Sriad/.cloudflared/d23b354e-faee-451b-a23b-6df6bdec117f.json
-
-ingress:
-  - hostname: team.mytestbed.tech
-    service: http://127.0.0.1:8787
-  - hostname: drisyon.mytestbed.tech
-    service: http://127.0.0.1:8788
-  - service: http_status:404
-      </div>
-
-      <h3>3. Hardware Health & Metal Verification</h3>
-      <div class="code-block">
-# Verify dynamic Apple Silicon host specs detection
-curl -s http://127.0.0.1:8787/api/config | jq .host
-
-# Verify Ollama Metal GPU inference
+pm2 save</div>
+        </details>
+        <details class="runbook">
+          <summary>Hardware, Ollama &amp; ReBAC Health Checks</summary>
+          <div class="code-block">curl -s http://127.0.0.1:8787/api/config | jq .host
 curl -s http://127.0.0.1:11434/api/tags | jq .
+curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .</div>
+        </details>
+        <details class="runbook">
+          <summary>Memory Store &amp; Vector Search API</summary>
+          <div class="code-block">curl -X POST http://127.0.0.1:8787/api/memory/store \
+  -H "Content-Type: application/json" \
+  -d '{"tenantId":"tenant:drisyon_core","projectId":"auth","category":"architecture_decision","title":"Short Title","content":"&lt;400 chars","tags":["auth"]}'
 
-# Inspect ReBAC authorization graph
-curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
-      </div>
-    </section>
-
-    <!-- Section: Pro Tips & Invariants -->
-    <section class="wiki-card section-topic" id="sec-tips">
-      <h2><span>💡</span> Agency Pro Tips & Core Invariants</h2>
-
-      <div class="inner-panel" style="margin-bottom: 14px;">
-        <strong style="color: var(--status-green);">✅ Invariant DEC-005: Evidence Over Assertion</strong>
-        <p style="margin-top: 6px; font-size: 0.85rem;">
-          Never accept an agent's claim that "all tests pass" without evidence. Every QA pass verdict requires a verified <code>evidence_refs</code> payload with actual test runner output (e.g., <code>ℹ pass 50 ℹ fail 0</code>). Unverified passes auto-fail.
-        </p>
-      </div>
-
-      <div class="inner-panel" style="margin-bottom: 14px;">
-        <strong style="color: var(--status-blue);">✅ Invariant DEC-001: Zero Production Credentials</strong>
-        <p style="margin-top: 6px; font-size: 0.85rem;">
-          Drisyon produces code bundles and IaC templates. Client CI executes them. The agency repository holds zero production credentials. Staging environments use synthetic data only.
-        </p>
-      </div>
-
-      <div class="inner-panel" style="margin-bottom: 14px;">
-        <strong style="color: #c084fc;">✅ Browser Cache Flushing</strong>
-        <p style="margin-top: 6px; font-size: 0.85rem;">
-          If changes to the dashboard UI appear missing after a deployment, press <code>Cmd + Shift + R</code> (macOS) or <code>Ctrl + F5</code> (Windows) to flush browser-cached CSS and JavaScript.
-        </p>
-      </div>
-
-      <div class="inner-panel">
-        <strong style="color: var(--status-amber);">✅ Compact Memory Principle</strong>
-        <p style="margin-top: 6px; font-size: 0.85rem;">
-          Keep memory entries concise (under 400 characters). High-density, single-topic memories yield higher vector cosine similarity scores and preserve maximum token window space for code diffs.
-        </p>
+curl -s "http://127.0.0.1:8787/api/memory/search?q=tenant+isolation" | jq .</div>
+        </details>
+        <details class="runbook">
+          <summary>Cache Flush &amp; Local-First Dispatch</summary>
+          <p class="muted" style="margin:0;">Press <code>Cmd + Shift + R</code> (macOS) or <code>Ctrl + F5</code> (Windows) if UI edits look stale. Set <code>DISPATCH_LOCAL_FIRST=true</code> in <code>.env</code> so local agents run before escalating to Claude.</p>
+        </details>
       </div>
     </section>
   </div>
 
   <script>
-    function filterSection(topic, btn) {
-      document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+    const HARNESS_PILLARS = [
+      { name: '1. Execution Loop', status: 'STRONG', pct: 95, color: '#34d399', files: 'agent-dispatch.sh, budget-guard.js, loop-guard.js', note: 'Time-boxed worktrees, oscillation (42) & budget (43) breakers, claude-limit fallback.' },
+      { name: '2. Context Management', status: 'GOOD', pct: 84, color: '#38bdf8', files: 'repo-grounding.js, precompact-preserver.js, portal-scope.js', note: 'BFS repo grounding, compaction checkpoints, strict portal isolation.' },
+      { name: '3. Tools & Skills', status: 'STRONG', pct: 90, color: '#34d399', files: 'specialists/catalog.json (268), approval-mcp.js', note: 'SHA-256 pinned personas, auto-suggestion, MCP approvals.' },
+      { name: '4. Sandbox / Env', status: 'GOOD', pct: 82, color: '#38bdf8', files: 'hermes-agent-config.yaml, secret-scan.js, static-policy.js', note: 'Hermes boxed in Docker; Claude/Codex host trust policy documented in CLAUDE.md.' },
+      { name: '5. Memory / Checkpoint', status: 'STRONG', pct: 92, color: '#34d399', files: 'stream-log.js, followup.js, sqlite-checkpointer.js', note: 'Live Hermes session resume, .checkpoint.json auto-save, unified langgraph-state.db.' },
+      { name: '6. Eval / Feedback Gate', status: 'STRONG', pct: 94, color: '#34d399', files: 'eval-gate.js, eval-judge.js, issue-poller.js, ci.yml', note: 'Tier-aware gating (shadow/flag/approval/block), approvals.js cards, CI grader gate.' },
+      { name: '7. Safety / Security', status: 'STRONG', pct: 95, color: '#34d399', files: 'access-auth.js, rebac-engine.js, safety-filter.js', note: 'Fail-closed JWT, ReBAC, unsafe triage short-circuit before LLM calls.' },
+      { name: '8. Observability / Cost', status: 'STRONG', pct: 93, color: '#34d399', files: 'telemetry-daemon.js, claude-usage.mjs, costs.js', note: 'Recycled-PID-safe telemetry, unified trace_id ledger, efficiencyByTrace() on /api/costs.' },
+    ];
 
-      const cards = document.querySelectorAll('.section-topic');
-      if (topic === 'all') {
-        cards.forEach((c) => { c.style.display = 'block'; });
-        return;
+    const VALID_TABS = new Set(['start', 'sec-atlas', 'sec-harness', 'docs']);
+
+    function ensureArchifyLoaded() {
+      const frame = document.getElementById('archify-frame');
+      if (frame && !frame.getAttribute('src')) {
+        frame.setAttribute('src', frame.getAttribute('data-src'));
       }
+    }
 
-      cards.forEach((c) => {
-        if (c.id === `sec-${topic}`) {
-          c.style.display = 'block';
-          c.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-          c.style.display = 'none';
-        }
-      });
+    function setWikiTab(tab, updateHash = true) {
+      const target = VALID_TABS.has(tab) ? tab : 'start';
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === target));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === target));
+      if (target === 'sec-atlas') ensureArchifyLoaded();
+      if (updateHash && location.hash !== `#${target}`) {
+        history.replaceState(null, '', `#${target}`);
+      }
+    }
+
+    function switchArchify(btn) {
+      const src = btn && btn.getAttribute('data-src');
+      const doc = btn && btn.getAttribute('data-doc');
+      if (!src) return;
+      const frame = document.getElementById('archify-frame');
+      const openLink = document.getElementById('archify-open-link');
+      const docLink = document.getElementById('archify-json-link');
+      if (frame && frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+      if (openLink) openLink.setAttribute('href', src);
+      if (docLink && doc) docLink.setAttribute('href', doc);
+      document.querySelectorAll('.arch-btn').forEach((b) => b.classList.toggle('active', b === btn));
     }
 
     function el(tag, attrs, text) {
@@ -1402,538 +405,65 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
       return node;
     }
 
+    function renderHarness() {
+      const grid = document.getElementById('harness-grid');
+      if (!grid) return;
+      const frag = document.createDocumentFragment();
+      HARNESS_PILLARS.forEach((p) => {
+        const tile = el('div', { class: 'harness-tile' });
+        const top = el('div', { class: 'harness-top' });
+        top.append(el('span', {}, p.name), el('span', { class: p.status === 'STRONG' ? 'badge badge-green' : 'badge badge-blue' }, `${p.status} ${p.pct}%`));
+        const bar = el('div', { class: 'harness-bar' });
+        bar.appendChild(el('i', { style: `width:${p.pct}%; background:${p.color};` }));
+        tile.append(top, bar, el('div', { class: 'harness-files' }, p.files), el('div', { class: 'muted', style: 'font-size:0.78rem;' }, p.note));
+        frag.appendChild(tile);
+      });
+      grid.replaceChildren(frag);
+    }
+
     async function executeSemanticSearch() {
       const q = document.getElementById('wiki-search-input').value.trim();
       const resultsEl = document.getElementById('wiki-search-results');
       if (!q) return;
       resultsEl.style.display = 'block';
       resultsEl.replaceChildren(
-        el('div', { style: 'color: var(--color-text-muted); font-size: 0.85rem; padding: 6px 0;' },
-          'Searching episodic and procedural memory with local embeddings...')
+        el('div', { class: 'muted' }, 'Searching memory with local embeddings...')
       );
       try {
         const res = await fetch(`/api/memory/search?q=${encodeURIComponent(q)}&tenant=*&topK=6`);
         const data = await res.json();
         if (!data.ok || !data.memories || data.memories.length === 0) {
-          resultsEl.replaceChildren(
-            el('div', { style: 'color: var(--color-text-muted); font-size: 0.85rem; padding: 8px 0;' },
-              'No matching memories found for this query.')
-          );
+          resultsEl.replaceChildren(el('div', { class: 'muted' }, 'No matching memories found for this query.'));
           return;
         }
         const frag = document.createDocumentFragment();
-        frag.appendChild(
-          el('div', { style: 'font-size: 0.8rem; color: var(--status-green); margin-bottom: 10px; font-weight: 600;' },
-            `Found ${data.count} memories (Ranker: ${data.ranker}):`)
-        );
+        frag.appendChild(el('div', { style: 'font-size:0.8rem; color:var(--status-green); margin-bottom:10px; font-weight:600;' },
+          `Found ${data.count} memories (Ranker: ${data.ranker}):`));
         data.memories.forEach((m) => {
-          const card = el('div', {
-            style: 'background: rgba(0,0,0,0.35); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px;',
-          });
-          const top = el('div', {
-            style: 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;',
-          });
-          top.appendChild(el('strong', { style: 'color: #67e8f9; font-size: 0.9rem;' }, m.title || m.id));
-          top.appendChild(el('span', {
-            style: "background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-family: 'JetBrains Mono', monospace;",
-          }, `Score: ${m.score}`));
-          card.appendChild(top);
-          card.appendChild(el('div', { style: 'font-size: 0.85rem; color: #e2e8f0; line-height: 1.5;' }, m.content));
-          card.appendChild(el('div', {
-            style: "margin-top: 6px; font-size: 0.72rem; color: var(--color-text-muted); font-family: 'JetBrains Mono', monospace;",
-          }, `Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'} · Project: ${m.projectId || '-'}`));
+          const card = el('div', { style: 'background:rgba(0,0,0,0.35); border:1px solid var(--border-color); border-radius:8px; padding:10px 13px; margin-bottom:8px;' });
+          const top = el('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;' });
+          top.append(el('strong', { style: 'color:#67e8f9; font-size:0.88rem;' }, m.title || m.id),
+                     el('span', { class: 'badge badge-green' }, `Score: ${m.score}`));
+          card.append(top,
+            el('div', { style: 'font-size:0.83rem; color:#e2e8f0; line-height:1.45;' }, m.content),
+            el('div', { class: 'muted', style: "margin-top:5px; font-size:0.72rem; font-family:'JetBrains Mono', monospace;" },
+              `Category: ${m.category || 'general'} · Tenant: ${m.tenantId || '-'} · Project: ${m.projectId || '-'}`));
           frag.appendChild(card);
         });
         resultsEl.replaceChildren(frag);
       } catch (err) {
-        resultsEl.replaceChildren(
-          el('div', { style: 'color: var(--status-red); font-size: 0.85rem;' }, `Search failed: ${err.message}`)
-        );
+        resultsEl.replaceChildren(el('div', { style: 'color:var(--status-red); font-size:0.85rem;' }, `Search failed: ${err.message}`));
       }
     }
 
-    // ---- Archify-style Interactive Architecture Engine (zero deps) ----
-    (function initArchAtlas() {
-      const SVG_NS = 'http://www.w3.org/2000/svg';
-      const svgEl = document.getElementById('arch-svg');
-      const shell = document.getElementById('arch-shell');
-      const tracesEl = document.getElementById('arch-traces');
-      const inspectorEl = document.getElementById('arch-inspector');
-      const harnessGridEl = document.getElementById('harness-grid');
-      if (!svgEl || !shell) return;
+    function syncFromHash() {
+      const h = (location.hash || '').replace(/^#/, '');
+      setWikiTab(VALID_TABS.has(h) ? h : 'start', false);
+    }
 
-      const PALETTE = {
-        ingress: { stroke: '#38bdf8', darkFill: '#0b1e2e', lightFill: '#e0f2fe', text: '#7dd3fc', lightText: '#0369a1' },
-        orch: { stroke: '#a78bfa', darkFill: '#1b1433', lightFill: '#ede9fe', text: '#c4b5fd', lightText: '#5b21b6' },
-        exec: { stroke: '#34d399', darkFill: '#09241e', lightFill: '#d1fae5', text: '#6ee7b7', lightText: '#047857' },
-        data: { stroke: '#fbbf24', darkFill: '#241b08', lightFill: '#fef3c7', text: '#fcd34d', lightText: '#b45309' },
-        gate: { stroke: '#f87171', darkFill: '#2a1014', lightFill: '#fee2e2', text: '#fca5a5', lightText: '#b91c1c' },
-      };
-
-      const HARNESS_PILLARS = [
-        { id: 'hp1', num: '1', name: 'Execution Loop', status: 'STRONG', pct: 95, color: '#34d399', files: 'agent-dispatch.sh, budget-guard.js, loop-guard.js', note: 'Time-boxed worktrees, oscillation (42) & budget (43) breakers, claude-limit fallback.' },
-        { id: 'hp2', num: '2', name: 'Context Management', status: 'GOOD', pct: 84, color: '#38bdf8', files: 'repo-grounding.js, precompact-preserver.js, portal-scope.js', note: 'BFS repo grounding, compaction checkpoints, strict portal isolation.' },
-        { id: 'hp3', num: '3', name: 'Tools & Skills', status: 'STRONG', pct: 90, color: '#34d399', files: 'specialists/catalog.json (268), approval-mcp.js', note: 'SHA-256 pinned personas, auto-suggestion, MCP approvals.' },
-        { id: 'hp4', num: '4', name: 'Sandbox / Env', status: 'GOOD', pct: 82, color: '#38bdf8', files: 'hermes-agent-config.yaml, secret-scan.js, static-policy.js', note: 'Hermes boxed in Docker; Claude/Codex host trust policy documented in CLAUDE.md.' },
-        { id: 'hp5', num: '5', name: 'Memory / Checkpoint', status: 'STRONG', pct: 92, color: '#34d399', files: 'stream-log.js, followup.js, sqlite-checkpointer.js', note: 'Live Hermes Session: local-* capture, .checkpoint.json auto-save/re-inject, unified langgraph-state.db.' },
-        { id: 'hp6', num: '6', name: 'Eval / Feedback Gate', status: 'STRONG', pct: 94, color: '#34d399', files: 'eval-gate.js, eval-judge.js, issue-poller.js, ci.yml', note: 'Tier-aware gating (shadow/flag/approval/block), approvals.js cards, CI grader gate, NightlyEval auto-judge.' },
-        { id: 'hp7', num: '7', name: 'Safety / Security', status: 'STRONG', pct: 95, color: '#34d399', files: 'access-auth.js, rebac-engine.js, safety-filter.js, issue-triage-graph.js', note: 'Fail-closed JWT, ReBAC, unsafe triage short-circuit before LLM calls.' },
-        { id: 'hp8', num: '8', name: 'Observability / Cost', status: 'STRONG', pct: 93, color: '#34d399', files: 'telemetry-daemon.js, claude-usage.mjs, hermes-usage.mjs, costs.js', note: 'Recycled-PID-safe telemetry, unified trace_id ledger, score-per-$ efficiencyByTrace() in /api/costs.' },
-      ];
-
-      const VIEWS = {
-        architecture: {
-          title: 'System Architecture',
-          viewBox: '0 0 920 450',
-          groups: [
-            { x: 18, y: 18, w: 170, h: 414, label: 'INGRESS & PORTALS' },
-            { x: 208, y: 18, w: 230, h: 414, label: 'ORCHESTRATION & SAFETY' },
-            { x: 458, y: 18, w: 215, h: 414, label: 'EXECUTION & SANDBOX' },
-            { x: 693, y: 18, w: 209, h: 414, label: 'LOCAL AI, DATA & OBSERVABILITY' },
-          ],
-          nodes: [
-            { id: 'cf', x: 32, y: 54, w: 142, h: 60, cat: 'ingress', title: 'Cloudflare Tunnel', sub: 'Access RS256 JWT', file: 'access-auth.js', meta: 'team.mytestbed.tech · canvas', desc: 'Edge SSO + origin JWT verification (fails closed). Localhost bypasses outer tunnel auth.' },
-            { id: 'team', x: 32, y: 140, w: 142, h: 60, cat: 'ingress', title: 'Arunachala Portal', sub: ':8787 · PM2 #0', file: 'server.js', meta: 'PORT=8787 · portal=team', desc: 'Primary operator workstation: /agents, /spec, /wiki, /context, /api/dev/*.' },
-            { id: 'drisyon', x: 32, y: 224, w: 142, h: 60, cat: 'ingress', title: 'Drisyon Portal', sub: ':8788 · PM2 #1', file: 'server.js (.env.drisyon)', meta: 'PORT=8788 · portal=drisyon', desc: 'Tenant-isolated client dashboard. Tunnelled agent routes stay gated until ACCESS_AUD is set.' },
-            { id: 'gh', x: 32, y: 312, w: 142, h: 60, cat: 'ingress', title: 'GitHub Issues', sub: 'agent:ready queue', file: 'orchestration/issue-poller.js', meta: 'Poll every 60s · max 2', desc: 'Durable work queue replacing chat. Only POLLER_AUTHORS may dispatch issues.' },
-
-            { id: 'triage', x: 224, y: 54, w: 198, h: 62, cat: 'gate', title: 'Safety & Triage Graph', sub: 'short-circuit on unsafe', file: 'lib/langgraph/issue-triage-graph.js', meta: 'USE_LANGGRAPH=true', desc: 'Blocks risky text at safety_check before classify_issue/draft_spec/select_specialist run. Holds under agent:needs-confirm.' },
-            { id: 'router', x: 224, y: 140, w: 198, h: 62, cat: 'orch', title: 'Routing & ReBAC Gate', sub: 'difficulty -> tier', file: 'orchestration/model-router.js', meta: 'lib/langgraph/routing-graph.js', desc: 'Enforces ReBAC + teammate-mode.js + paid-run cap at spawnAgentDispatch choke point.' },
-            { id: 'devloop', x: 224, y: 226, w: 198, h: 64, cat: 'orch', title: 'Dev Loop & Ask Graphs', sub: 'HITL interrupt + SQLite', file: 'lib/langgraph/dev-loop-graph.js', meta: 'POST /api/dev/loop · NodeSqliteSaver', desc: 'Persistent spec -> safety -> HITL approval -> dispatch -> eval_score audit -> retryFeedback loop.' },
-            { id: 'ollamaRouter', x: 224, y: 314, w: 198, h: 62, cat: 'orch', title: 'Ollama Residency Router', sub: '2 pinned + embed', file: 'lib/langchain/model-router.js', meta: 'keepAlive: 30m / 0', desc: 'Pins gemma4:12b, gemma3:4b, and nomic-embed-text on 36GB unified RAM; cold fallbacks unload immediately.' },
-
-            { id: 'dispatch', x: 474, y: 74, w: 183, h: 66, cat: 'exec', title: 'agent-dispatch.sh', sub: 'git worktree + loop-guard', file: 'orchestration/agent-dispatch.sh', meta: 'orchestration/loop-guard.js', desc: 'Creates isolated <repo>--<branch> worktree, writes run start/end, traps SIGTERM, enforces loop-guard.' },
-            { id: 'hermes', x: 474, y: 168, w: 183, h: 62, cat: 'exec', title: 'Hermes (Docker Box)', sub: 'local default · free', file: 'orchestration/hermes-agent-config.yaml', meta: 'HOME=/tmp · readonly/sandbox', desc: 'Containerized local runner seeing only its worktree. Never inherits Discord/Telegram tokens.' },
-            { id: 'claude', x: 474, y: 254, w: 183, h: 60, cat: 'exec', title: 'Claude / Codex / Mantis', sub: 'auto escalates on fail', file: 'orchestration/claude-limit.js', meta: 'CLAUDE_LEAN=true · cap=20/day', desc: 'Paid expert runners with approval-mcp.js cards; falls back to free Hermes on usage limits.' },
-            { id: 'evalgate', x: 474, y: 338, w: 183, h: 62, cat: 'gate', title: 'Eval Gate & Secret Scan', sub: 'minEvalScore = 60', file: 'orchestration/eval-gate.js', meta: 'POLLER_MIN_EVAL_SCORE=60', desc: 'Zero-LLM deterministic score + secret-scan.js before push. Low-score runs hold PR creation and keep worktree.' },
-
-            { id: 'ollama', x: 709, y: 54, w: 177, h: 62, cat: 'data', title: 'Ollama Metal GPU', sub: '127.0.0.1:11434', file: 'lib/langchain/models.js', meta: 'M5 Max · 36GB Unified RAM', desc: 'Local inference for personas, task specs, embeddings, and Hermes. maxRetries: 0 prevents stalls.' },
-            { id: 'canvas', x: 709, y: 140, w: 177, h: 58, cat: 'exec', title: 'OpenHands & OpenClaw', sub: ':3000 & :18789 online', file: 'canvas-gate.js', meta: 'telemetry.json live', desc: 'OpenHands sandbox behind CanvasGate (:3001). OpenClaw gateway reported online on :18789.' },
-            { id: 'memory', x: 709, y: 222, w: 177, h: 64, cat: 'data', title: 'Memory & Search', sub: 'SQLite · Supabase · Meili', file: 'memory-engine.js', meta: 'Meilisearch :7700 · RLS', desc: '4-tier local memory + optional Supabase team sync (private owner RLS) + CampusGTM Meilisearch.' },
-            { id: 'ledger', x: 709, y: 312, w: 177, h: 68, cat: 'data', title: 'Ledger & Telemetry', sub: 'runs.jsonl · ai-calls.jsonl', file: 'team-store/ai-ledger.js', meta: 'telemetry-daemon.js', desc: 'Append-only run and token ledger, live CPU/GPU/port probe, and per-portal scopedReader.' },
-          ],
-          edges: [
-            { from: 'cf', to: 'team', label: 'JWT ok' },
-            { from: 'cf', to: 'drisyon', label: 'login' },
-            { from: 'team', to: 'router', label: 'dispatch' },
-            { from: 'drisyon', to: 'router', label: 'scoped' },
-            { from: 'gh', to: 'triage', label: 'issue' },
-            { from: 'triage', to: 'router', label: 'ready' },
-            { from: 'team', to: 'devloop', label: '/api/dev/loop' },
-            { from: 'devloop', to: 'ollamaRouter', label: 'spec' },
-            { from: 'ollamaRouter', to: 'ollama', label: 'keepAlive' },
-            { from: 'router', to: 'dispatch', label: 'spawn' },
-            { from: 'dispatch', to: 'hermes', label: 'free' },
-            { from: 'dispatch', to: 'claude', label: 'escalate' },
-            { from: 'hermes', to: 'ollama', label: 'Metal' },
-            { from: 'dispatch', to: 'evalgate', label: 'score' },
-            { from: 'evalgate', to: 'devloop', label: 'flags' },
-            { from: 'evalgate', to: 'ledger', label: 'eval.json' },
-            { from: 'team', to: 'memory', label: 'RAG' },
-            { from: 'dispatch', to: 'ledger', label: 'runs' },
-            { from: 'canvas', to: 'ledger', label: 'probe' },
-          ],
-          traces: [
-            { id: 'all', label: 'All Components' },
-            { id: 'issue_pr', label: 'Issue → PR', nodes: ['gh', 'triage', 'router', 'dispatch', 'hermes', 'ollama', 'evalgate', 'ledger'] },
-            { id: 'hitl', label: 'HITL Dev Loop', nodes: ['cf', 'team', 'devloop', 'ollamaRouter', 'ollama', 'evalgate'] },
-            { id: 'portal_iso', label: 'Portal & Memory', nodes: ['cf', 'team', 'drisyon', 'memory', 'ledger'] },
-          ],
-        },
-        dataflow: {
-          title: 'End-to-End Request Flow',
-          viewBox: '0 0 920 420',
-          groups: [
-            { x: 18, y: 20, w: 884, h: 380, label: 'QUERY → SAFETY & TRIAGE → EXECUTION → EVAL GATE → PR / PORTAL READ-BACK' },
-          ],
-          nodes: [
-            { id: 'u1', x: 38, y: 120, w: 122, h: 66, cat: 'ingress', title: 'User / Issue', sub: 'AGENT_BY + PORTAL', file: 'ask.html / GitHub', meta: 'team | drisyon', desc: 'Entry from /agents, /spec, CLI, or GitHub issue labelled agent:ready.' },
-            { id: 'g1', x: 186, y: 120, w: 124, h: 66, cat: 'gate', title: 'Auth & ReBAC', sub: 'Access JWT + cap', file: 'access-auth.js', meta: 'rebac-engine.js', desc: 'Checks Cloudflare Access JWT, portal tenant, teammate-mode.js, and daily paid-run cap.' },
-            { id: 't1', x: 336, y: 120, w: 132, h: 66, cat: 'gate', title: 'Triage & Safety', sub: 'issue-triage-graph', file: 'lib/langgraph/issue-triage-graph.js', meta: 'safety-filter.js', desc: 'Short-circuits destructive prompts before LLM nodes unless agent:confirmed is set.' },
-            { id: 'hold', x: 336, y: 270, w: 132, h: 62, cat: 'gate', title: 'Held: Confirm', sub: 'agent:needs-confirm', file: 'orchestration/issue-poller.js', meta: '0 LLM calls spent', desc: 'Stops unsafe issues immediately, labels agent:needs-confirm, posts safety reason.' },
-            { id: 'd1', x: 494, y: 120, w: 132, h: 66, cat: 'exec', title: 'Isolated Dispatch', sub: 'worktree + sandbox', file: 'orchestration/agent-dispatch.sh', meta: 'Docker Hermes / host', desc: 'Branches <repo>--<branch>, runs time-boxed agent with loop-guard.js protection.' },
-            { id: 'e1', x: 652, y: 120, w: 124, h: 66, cat: 'gate', title: 'Eval + Secret Gate', sub: 'score >= 60 + scan', file: 'orchestration/eval-gate.js', meta: 'secret-scan.js', desc: 'Deterministic shadow score + secret scan before git push or PR creation.' },
-            { id: 'retry', x: 494, y: 270, w: 168, h: 62, cat: 'orch', title: 'Retry w/ Eval Flags', sub: 'buildFixTask + evalInfo', file: 'orchestration/issue-poller.js', meta: 'worktree preserved', desc: 'Score < 60 holds PR at agent:failed and feeds trajectory_flags into fix/retry prompts.' },
-            { id: 'pr', x: 798, y: 120, w: 92, h: 66, cat: 'data', title: 'PR & UI', sub: 'portal-scoped', file: 'portal-scope.js', meta: 'runs.jsonl', desc: 'Opens PR, logs eval.json, and renders only the caller portal runs.' },
-          ],
-          edges: [
-            { from: 'u1', to: 'g1', label: 'request' },
-            { from: 'g1', to: 't1', label: 'authorized' },
-            { from: 't1', to: 'hold', label: 'unsafe' },
-            { from: 't1', to: 'd1', label: 'safe' },
-            { from: 'd1', to: 'e1', label: 'diff + log' },
-            { from: 'e1', to: 'retry', label: 'score < 60' },
-            { from: 'retry', to: 'd1', label: 'retry flags' },
-            { from: 'e1', to: 'pr', label: 'pass + clean' },
-          ],
-          traces: [
-            { id: 'all', label: 'All Paths' },
-            { id: 'issue_pr', label: 'GitHub Issue → PR', nodes: ['u1', 'g1', 't1', 'd1', 'e1', 'pr'] },
-            { id: 'blocked', label: 'Unsafe Prompt Blocked', nodes: ['u1', 'g1', 't1', 'hold'] },
-            { id: 'eval_retry', label: 'Eval Gate Retry', nodes: ['u1', 'g1', 't1', 'd1', 'e1', 'retry'] },
-          ],
-        },
-        langgraph: {
-          title: 'LangGraph HITL & Eval Loop',
-          viewBox: '0 0 920 420',
-          groups: [
-            { x: 18, y: 20, w: 884, h: 380, label: 'DEV-LOOP-GRAPH.JS (NODE:SQLITE CHECKPOINTED · POST /API/DEV/LOOP)' },
-          ],
-          nodes: [
-            { id: 'lspec', x: 38, y: 120, w: 132, h: 66, cat: 'orch', title: 'generate_spec', sub: 'BFS repo-grounding', file: 'lib/langchain/task-spec.js', meta: 'listRepoFiles(500)', desc: 'Generates structured spec grounded in real repo paths using pinned resident Ollama models.' },
-            { id: 'lsafe', x: 196, y: 120, w: 128, h: 66, cat: 'gate', title: 'safety_gate', sub: 'validateDispatchSafety', file: 'safety-filter.js', meta: 'block if unsafe', desc: 'Blocks destructive commands before HITL interrupt or dispatch.' },
-            { id: 'lhitl', x: 350, y: 120, w: 136, h: 66, cat: 'ingress', title: 'hitl_review', sub: 'interrupt() paused', file: 'lib/langgraph/sqlite-checkpointer.js', meta: 'logs/langgraph-state.db', desc: 'Persists graph state in node:sqlite and waits for Command({ resume: { approved } }).' },
-            { id: 'ldisp', x: 512, y: 120, w: 126, h: 66, cat: 'exec', title: 'dispatch', sub: 'attempt + retryFeedback', file: 'lib/langgraph/dev-loop-graph.js', meta: 'maxRetries (1..3)', desc: 'Passes previousAudit and formatted eval-gate retryFeedback on subsequent attempts.' },
-            { id: 'laudit', x: 664, y: 120, w: 126, h: 66, cat: 'gate', title: 'diff_audit', sub: 'eval_score >= 60', file: 'orchestration/eval-gate.js', meta: 'formatEvalFeedback()', desc: 'Checks verdict, critical flags, and eval_score threshold; sets blockedByEval when gated.' },
-            { id: 'lfin', x: 812, y: 120, w: 80, h: 66, cat: 'data', title: 'finalize', sub: 'prAllowed', file: 'lib/langgraph/dev-loop-graph.js', meta: 'done | review', desc: 'Sets status=done/prAllowed=true on pass, or needs_human_review/prAllowed=false when gated.' },
-            { id: 'lblock', x: 196, y: 274, w: 128, h: 58, cat: 'gate', title: 'END (blocked)', sub: 'status: blocked', file: 'lib/langgraph/dev-loop-graph.js', meta: 'no dispatch', desc: 'Terminates safely when safety_gate rejects the task.' },
-            { id: 'lrej', x: 350, y: 274, w: 136, h: 58, cat: 'ingress', title: 'END (rejected)', sub: 'approved: false', file: 'lib/langgraph/dev-loop-graph.js', meta: 'human veto', desc: 'Operator declined at HITL checkpoint.' },
-          ],
-          edges: [
-            { from: 'lspec', to: 'lsafe', label: 'spec' },
-            { from: 'lsafe', to: 'lblock', label: '!ok' },
-            { from: 'lsafe', to: 'lhitl', label: 'ok' },
-            { from: 'lhitl', to: 'lrej', label: 'reject' },
-            { from: 'lhitl', to: 'ldisp', label: 'approve' },
-            { from: 'ldisp', to: 'laudit', label: 'diff' },
-            { from: 'laudit', to: 'ldisp', label: 'retryFeedback' },
-            { from: 'laudit', to: 'lfin', label: 'pass / max' },
-          ],
-          traces: [
-            { id: 'all', label: 'Full State Machine' },
-            { id: 'happy', label: 'Approve → Pass', nodes: ['lspec', 'lsafe', 'lhitl', 'ldisp', 'laudit', 'lfin'] },
-            { id: 'retry', label: 'Eval Fail → Retry', nodes: ['ldisp', 'laudit'] },
-            { id: 'veto', label: 'Safety Block', nodes: ['lspec', 'lsafe', 'lblock'] },
-          ],
-        },
-        harness: {
-          title: 'Harness 8-Pillar Map',
-          viewBox: '0 0 920 420',
-          groups: [
-            { x: 18, y: 20, w: 884, h: 380, label: 'AGENT = LLM + HARNESS (8 PILLARS AROUND THE MODEL CORE)' },
-          ],
-          nodes: [
-            { id: 'core', x: 355, y: 174, w: 210, h: 74, cat: 'data', title: 'Model Core', sub: 'gemma4:12b · gemma3:4b · Claude', file: 'lib/langchain/model-router.js', meta: 'pinned resident + fallback', desc: 'Small local models become reliable only when wrapped by deterministic harness layers.' },
-            { id: 'hp1', x: 46, y: 58, w: 188, h: 64, cat: 'exec', title: '1. Execution Loop', sub: 'STRONG · 95%', file: 'agent-dispatch.sh', meta: 'loop-guard · budget-guard (43)', desc: 'Time-boxed worktrees, SIGTERM traps, oscillation & per-run budget breakers, and usage-limit fallback.' },
-            { id: 'hp2', x: 262, y: 58, w: 188, h: 64, cat: 'ingress', title: '2. Context Mgmt', sub: 'GOOD · 84%', file: 'repo-grounding.js', meta: 'precompact-preserver.js', desc: 'BFS repo grounding, memory top-3 injection, and portal-scoped context views.' },
-            { id: 'hp3', x: 478, y: 58, w: 188, h: 64, cat: 'exec', title: '3. Tools & Skills', sub: 'STRONG · 90%', file: 'specialists/catalog.json', meta: '268 pinned personas + MCP', desc: 'SHA-256 verified specialist guidance, auto-suggestion, and approval-mcp.js.' },
-            { id: 'hp4', x: 694, y: 58, w: 188, h: 64, cat: 'exec', title: '4. Sandbox / Env', sub: 'GOOD · 82%', file: 'hermes-agent-config.yaml', meta: 'Docker Hermes · trust policy', desc: 'Hermes is strictly Docker-boxed; Claude/Codex host execution policy is documented in CLAUDE.md.' },
-            { id: 'hp5', x: 46, y: 298, w: 188, h: 64, cat: 'exec', title: '5. Memory & Resume', sub: 'STRONG · 92%', file: 'stream-log.js', meta: 'live Session + .checkpoint.json', desc: 'Live Hermes Session: local-* capture, PreCompact checkpoint save/re-inject, and SQLite HITL checkpoints.' },
-            { id: 'hp6', x: 262, y: 298, w: 188, h: 64, cat: 'exec', title: '6. Eval Gate (Ph A–C)', sub: 'STRONG · 94%', file: 'orchestration/eval-gate.js', meta: 'gateDecision + approvals.js', desc: 'Tier-aware gating (shadow / flag / approval / block), CI golden-task validation, and retry feedback.' },
-            { id: 'hp7', x: 478, y: 298, w: 188, h: 64, cat: 'gate', title: '7. Safety & Security', sub: 'STRONG · 95%', file: 'access-auth.js', meta: 'rebac-engine.js · triage short-circuit', desc: 'Fail-closed JWT, ReBAC, secret-scan.js, and unsafe triage short-circuit.' },
-            { id: 'hp8', x: 694, y: 298, w: 188, h: 64, cat: 'exec', title: '8. Observability / Cost', sub: 'STRONG · 93%', file: 'team-store/costs.js', meta: 'trace_id + efficiencyByTrace()', desc: 'Unified trace_id across runs, evals, and Claude/Hermes ledger entries with score-per-$ in /api/costs.' },
-          ],
-          edges: [
-            { from: 'hp1', to: 'core' }, { from: 'hp2', to: 'core' }, { from: 'hp3', to: 'core' }, { from: 'hp4', to: 'core' },
-            { from: 'core', to: 'hp5' }, { from: 'core', to: 'hp6' }, { from: 'core', to: 'hp7' }, { from: 'core', to: 'hp8' },
-          ],
-          traces: [
-            { id: 'all', label: 'All 8 Pillars' },
-            { id: 'closed_loop', label: 'Closed Quality Loop', nodes: ['core', 'hp1', 'hp5', 'hp6', 'hp7', 'hp8'] },
-            { id: 'thin', label: 'Good (Expand Later)', nodes: ['core', 'hp2', 'hp4'] },
-          ],
-        },
-      };
-
-      let currentView = 'architecture';
-      let selectedNode = null;
-      let activeTrace = null;
-      let isLight = false;
-
-      function s(tag, attrs, text) {
-        const node = document.createElementNS(SVG_NS, tag);
-        if (attrs) {
-          Object.keys(attrs).forEach((k) => node.setAttribute(k, String(attrs[k])));
-        }
-        if (text !== undefined) node.textContent = String(text);
-        return node;
-      }
-
-      function renderInspector(view, nodeObj) {
-        inspectorEl.replaceChildren();
-        if (!nodeObj) {
-          inspectorEl.appendChild(el('span', { class: 'badge badge-blue', style: 'align-self:flex-start;' }, view.title));
-          inspectorEl.appendChild(el('h4', {}, 'Click any node to inspect'));
-          inspectorEl.appendChild(el('p', {}, 'Selecting a component isolates its upstream and downstream connections, animates active data edges, and shows its real repository file path and runtime flags.'));
-          inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `Nodes: ${view.nodes.length} · Edges: ${view.edges.length} · Commit: 05ecf03`));
-          const list = el('div', { class: 'arch-pill-list' });
-          view.nodes.slice(0, 8).forEach((n) => {
-            const p = el('button', { class: 'arch-mini-pill', type: 'button' }, n.title);
-            p.addEventListener('click', () => { activeTrace = null; selectedNode = n.id; render(); });
-            list.appendChild(p);
-          });
-          inspectorEl.appendChild(list);
-          return;
-        }
-        const pal = PALETTE[nodeObj.cat] || PALETTE.ingress;
-        inspectorEl.appendChild(el('span', {
-          class: 'badge',
-          style: `align-self:flex-start; background:${pal.stroke}22; color:${isLight ? pal.lightText : pal.text}; border:1px solid ${pal.stroke}66;`,
-        }, nodeObj.cat.toUpperCase()));
-        inspectorEl.appendChild(el('h4', {}, nodeObj.title));
-        inspectorEl.appendChild(el('p', {}, nodeObj.desc));
-        inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `File: ${nodeObj.file}`));
-        inspectorEl.appendChild(el('div', { class: 'arch-meta-row' }, `Runtime: ${nodeObj.meta}`));
-
-        const neighbors = new Set();
-        view.edges.forEach((e) => {
-          if (e.from === nodeObj.id) neighbors.add(e.to);
-          if (e.to === nodeObj.id) neighbors.add(e.from);
-        });
-        if (neighbors.size) {
-          inspectorEl.appendChild(el('div', { style: 'font-size:0.72rem; opacity:0.75; margin-top:4px;' }, 'Connected components:'));
-          const pills = el('div', { class: 'arch-pill-list' });
-          neighbors.forEach((id) => {
-            const target = view.nodes.find((n) => n.id === id);
-            if (!target) return;
-            const btn = el('button', { class: 'arch-mini-pill', type: 'button' }, target.title);
-            btn.addEventListener('click', () => { activeTrace = null; selectedNode = id; render(); });
-            pills.appendChild(btn);
-          });
-          inspectorEl.appendChild(pills);
-        }
-      }
-
-      function renderHarnessGrid() {
-        if (!harnessGridEl) return;
-        const frag = document.createDocumentFragment();
-        HARNESS_PILLARS.forEach((p) => {
-          const tile = el('div', { class: 'harness-tile' });
-          const top = el('div', { class: 'harness-tile-top' });
-          top.appendChild(el('strong', { style: 'font-size:0.86rem; color:#f8fafc;' }, `${p.num}. ${p.name}`));
-          top.appendChild(el('span', {
-            class: 'badge',
-            style: `font-size:0.65rem; background:${p.color}22; color:${p.color}; border:1px solid ${p.color}66;`,
-          }, p.status));
-          tile.appendChild(top);
-          const bar = el('div', { class: 'harness-bar' });
-          bar.appendChild(el('span', { style: `width:${p.pct}%; background:${p.color};` }));
-          tile.appendChild(bar);
-          tile.appendChild(el('div', { class: 'harness-files' }, p.files));
-          tile.appendChild(el('div', { class: 'harness-note' }, p.note));
-          tile.addEventListener('click', () => window.jumpToArchView('harness', 'all', p.id));
-          frag.appendChild(tile);
-        });
-        harnessGridEl.replaceChildren(frag);
-      }
-
-      function render() {
-        const view = VIEWS[currentView];
-        shell.classList.toggle('arch-light', isLight);
-        svgEl.setAttribute('viewBox', view.viewBox);
-        svgEl.replaceChildren();
-
-        document.querySelectorAll('[data-arch-view]').forEach((b) => {
-          b.classList.toggle('active', b.getAttribute('data-arch-view') === currentView);
-        });
-
-        tracesEl.replaceChildren();
-        (view.traces || []).forEach((t) => {
-          const btn = el('button', {
-            class: `arch-btn${activeTrace === t.id || (!activeTrace && t.id === 'all') ? ' active' : ''}`,
-            type: 'button',
-            style: 'padding:4px 9px; font-size:0.72rem;',
-          }, t.label);
-          btn.addEventListener('click', () => {
-            selectedNode = null;
-            activeTrace = t.id === 'all' ? null : t.id;
-            render();
-          });
-          tracesEl.appendChild(btn);
-        });
-
-        const defs = s('defs');
-        const marker = s('marker', { id: 'arch-arrow', viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
-        marker.appendChild(s('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: isLight ? '#475569' : '#64748b' }));
-        const markerHi = s('marker', { id: 'arch-arrow-hi', viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '6.5', markerHeight: '6.5', orient: 'auto-start-reverse' });
-        markerHi.appendChild(s('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: '#38bdf8' }));
-        defs.appendChild(marker);
-        defs.appendChild(markerHi);
-        svgEl.appendChild(defs);
-
-        // Groups
-        (view.groups || []).forEach((g) => {
-          svgEl.appendChild(s('rect', {
-            x: g.x, y: g.y, width: g.w, height: g.h, rx: 12,
-            fill: isLight ? 'rgba(255,255,255,0.55)' : 'rgba(15,23,42,0.45)',
-            stroke: isLight ? 'rgba(15,23,42,0.12)' : 'rgba(148,163,184,0.18)',
-            'stroke-dasharray': '5 4',
-          }));
-          svgEl.appendChild(s('text', {
-            x: g.x + 12, y: g.y + 18,
-            fill: isLight ? '#475569' : '#64748b',
-            'font-family': 'JetBrains Mono, monospace',
-            'font-size': '10',
-            'font-weight': '600',
-            'letter-spacing': '0.06em',
-          }, g.label));
-        });
-
-        const nodeMap = new Map(view.nodes.map((n) => [n.id, n]));
-        let focusSet = null;
-        if (selectedNode) {
-          focusSet = new Set([selectedNode]);
-          view.edges.forEach((e) => {
-            if (e.from === selectedNode) focusSet.add(e.to);
-            if (e.to === selectedNode) focusSet.add(e.from);
-          });
-        } else if (activeTrace) {
-          const tr = (view.traces || []).find((t) => t.id === activeTrace);
-          if (tr && tr.nodes) focusSet = new Set(tr.nodes);
-        }
-
-        // Edges
-        view.edges.forEach((e) => {
-          const a = nodeMap.get(e.from);
-          const b = nodeMap.get(e.to);
-          if (!a || !b) return;
-          const ax = a.x + a.w / 2;
-          const ay = a.y + a.h / 2;
-          const bx = b.x + b.w / 2;
-          const by = b.y + b.h / 2;
-
-          let sx = ax; let sy = ay; let tx = bx; let ty = by;
-          if (Math.abs(bx - ax) > Math.abs(by - ay)) {
-            sx = bx > ax ? a.x + a.w : a.x;
-            tx = bx > ax ? b.x : b.x + b.w;
-          } else {
-            sy = by > ay ? a.y + a.h : a.y;
-            ty = by > ay ? b.y : b.y + b.h;
-          }
-          const isBack = e.label === 'retryFeedback' || e.label === 'retry flags';
-          const mx = (sx + tx) / 2;
-          const my = (sy + ty) / 2;
-          const d = isBack
-            ? `M ${sx} ${sy} C ${sx} ${sy + 72}, ${tx} ${ty + 72}, ${tx} ${ty}`
-            : Math.abs(bx - ax) > Math.abs(by - ay)
-              ? `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`
-              : `M ${sx} ${sy} C ${sx} ${my}, ${tx} ${my}, ${tx} ${ty}`;
-
-          const edgeActive = focusSet && focusSet.has(e.from) && focusSet.has(e.to);
-          const edgeDim = focusSet && !edgeActive;
-          const cls = `arch-edge${edgeActive ? ' is-active' : ''}${edgeDim ? ' is-dimmed' : ''}`;
-          svgEl.appendChild(s('path', {
-            d,
-            class: cls,
-            stroke: edgeActive ? '#38bdf8' : isLight ? '#64748b' : '#475569',
-            'marker-end': edgeActive ? 'url(#arch-arrow-hi)' : 'url(#arch-arrow)',
-          }));
-
-          if (e.label) {
-            const lx = isBack ? (sx + tx) / 2 : mx;
-            const ly = isBack ? Math.max(sy, ty) + 52 : my - 5;
-            svgEl.appendChild(s('text', {
-              x: lx, y: ly,
-              'text-anchor': 'middle',
-              class: `arch-edge-label${edgeDim ? ' is-dimmed' : ''}`,
-              fill: edgeActive ? '#38bdf8' : isLight ? '#475569' : '#94a3b8',
-            }, e.label));
-          }
-        });
-
-        // Nodes
-        view.nodes.forEach((n) => {
-          const pal = PALETTE[n.cat] || PALETTE.ingress;
-          const isSel = selectedNode === n.id;
-          const isDim = focusSet && !focusSet.has(n.id);
-          const g = s('g', {
-            class: `arch-node${isSel ? ' is-selected' : ''}${isDim ? ' is-dimmed' : ''}`,
-            transform: `translate(${n.x}, ${n.y})`,
-            role: 'button',
-            tabindex: '0',
-            'aria-label': `${n.title}: ${n.sub}`,
-          });
-          g.appendChild(s('rect', {
-            class: 'node-box',
-            x: 0, y: 0, width: n.w, height: n.h, rx: 10,
-            fill: isLight ? pal.lightFill : pal.darkFill,
-            stroke: pal.stroke,
-            'stroke-width': isSel ? 2.6 : 1.4,
-          }));
-          g.appendChild(s('rect', {
-            x: 0, y: 0, width: 4, height: n.h, rx: 2,
-            fill: pal.stroke,
-          }));
-          g.appendChild(s('text', {
-            x: 12, y: 24,
-            fill: isLight ? '#0f172a' : '#f8fafc',
-            'font-family': 'Outfit, sans-serif',
-            'font-size': '12',
-            'font-weight': '600',
-          }, n.title));
-          g.appendChild(s('text', {
-            x: 12, y: 42,
-            fill: isLight ? pal.lightText : pal.text,
-            'font-family': 'JetBrains Mono, monospace',
-            'font-size': '9.5',
-          }, n.sub));
-
-          const select = () => {
-            activeTrace = null;
-            selectedNode = selectedNode === n.id ? null : n.id;
-            render();
-          };
-          g.addEventListener('click', select);
-          g.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(); }
-          });
-          svgEl.appendChild(g);
-        });
-
-        renderInspector(view, selectedNode ? nodeMap.get(selectedNode) : null);
-      }
-
-      document.querySelectorAll('[data-arch-view]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          currentView = btn.getAttribute('data-arch-view');
-          selectedNode = null;
-          activeTrace = null;
-          render();
-        });
-      });
-
-      document.getElementById('arch-reset-btn').addEventListener('click', () => {
-        selectedNode = null;
-        activeTrace = null;
-        render();
-      });
-
-      const themeBtn = document.getElementById('arch-theme-btn');
-      themeBtn.addEventListener('click', () => {
-        isLight = !isLight;
-        themeBtn.textContent = isLight ? 'Dark Canvas' : 'Light Canvas';
-        render();
-      });
-
-      document.getElementById('arch-export-btn').addEventListener('click', () => {
-        const xml = new XMLSerializer().serializeToString(svgEl);
-        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `arunachala-${currentView}.svg`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-
-      window.jumpToArchView = function (viewName, traceId, nodeId) {
-        currentView = VIEWS[viewName] ? viewName : 'architecture';
-        selectedNode = nodeId || null;
-        activeTrace = traceId && traceId !== 'all' ? traceId : null;
-        const atlas = document.getElementById('sec-atlas');
-        if (atlas) {
-          document.querySelectorAll('.section-topic').forEach((c) => { c.style.display = 'block'; });
-          document.querySelectorAll('.filter-pill').forEach((p, idx) => p.classList.toggle('active', idx === 0));
-          atlas.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        render();
-      };
-
-      renderHarnessGrid();
-      render();
-    })();
+    window.addEventListener('hashchange', syncFromHash);
+    renderHarness();
+    syncFromHash();
   </script>
 </body>
 </html>

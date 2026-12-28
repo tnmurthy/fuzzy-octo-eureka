@@ -286,6 +286,7 @@
       <div class="view-switcher">
         <button class="view-pill active" id="pill-pods" onclick="switchOrgView('pods')">📊 Outcome Pods (Cross-Functional)</button>
         <button class="view-pill" id="pill-hierarchy" onclick="switchOrgView('hierarchy')">🏛️ 5-Tier Functional Hierarchy</button>
+        <button class="view-pill" id="pill-archify" onclick="switchOrgView('archify')">🗂️ Archify Org Tree</button>
       </div>
       <div style="font-size:0.75rem; color:#94a3b8; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
         <span class="decision-badge autonomous">🟢 Autonomous (Agent-Led)</span>
@@ -396,6 +397,23 @@
       <div class="infra" id="tier-infra"></div>
     </div>
 
+    <!-- ==================== VIEW 3: ARCHIFY ORG TREE ==================== -->
+    <div id="view-archify" style="display: none; margin-bottom: 24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div class="muted">
+          Source-pinned <code>archify.si</code> reporting &amp; delegation tree (structure only — live status stays in Outcome Pods &amp; 5-Tier Hierarchy).
+        </div>
+        <a href="/docs/diagrams/arunachala-org-chart.html" target="_blank" rel="noopener" style="color:var(--status-blue); font-size:0.8rem; text-decoration:none;">Open Fullscreen ↗</a>
+      </div>
+      <iframe
+        id="archify-org-frame"
+        data-src="/docs/diagrams/arunachala-org-chart.html"
+        title="Arunachala Team and Agent Operating Hierarchy"
+        loading="lazy"
+        style="width:100%; height:640px; border:1px solid var(--border-color); border-radius:12px; background:#090d16;"
+      ></iframe>
+    </div>
+
     <!-- ==================== INTERACTIVE DETAIL DRAWER ==================== -->
     <section class="detail" aria-live="polite">
       <div class="detail-header-row">
@@ -452,10 +470,22 @@
     function switchOrgView(view) {
       currentOrgView = view;
       const isPods = view === 'pods';
+      const isHierarchy = view === 'hierarchy';
+      const isArchify = view === 'archify';
       document.getElementById('view-pods').style.display = isPods ? 'grid' : 'none';
-      document.getElementById('view-hierarchy').style.display = isPods ? 'none' : 'block';
+      document.getElementById('view-hierarchy').style.display = isHierarchy ? 'block' : 'none';
+      const archifyEl = document.getElementById('view-archify');
+      if (archifyEl) {
+        archifyEl.style.display = isArchify ? 'block' : 'none';
+        if (isArchify) {
+          const frame = document.getElementById('archify-org-frame');
+          if (frame && !frame.getAttribute('src')) frame.setAttribute('src', frame.getAttribute('data-src'));
+        }
+      }
       document.getElementById('pill-pods').classList.toggle('active', isPods);
-      document.getElementById('pill-hierarchy').classList.toggle('active', !isPods);
+      document.getElementById('pill-hierarchy').classList.toggle('active', isHierarchy);
+      const pillArchify = document.getElementById('pill-archify');
+      if (pillArchify) pillArchify.classList.toggle('active', isArchify);
     }
 
     function el(tag, cls, text) {

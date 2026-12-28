@@ -393,3 +393,32 @@ curl -s http://127.0.0.1:8787/api/rebac/inspect | jq .
    If changes to the dashboard UI appear missing after a deployment, press `Cmd + Shift + R` (macOS) or `Ctrl + F5` (Windows) to flush browser-cached CSS and JavaScript.
 4. **Unit Economics Guardrail**  
    Ensure at least 85% of all agent reasoning turns run on local `qwen2.5-coder:3b` / `gemma3:4b` to maintain asymmetric profit margins.
+
+---
+
+## 🗺️ 9. Interactive Architecture & Org Diagrams (Archify)
+
+Generated from typed JSON specs pinned to repository source via [`archify.si`](https://archify.si/). Open any `.html` file for interactive search, zoom, dark/light themes, export, and offline direct editing (`Shift+E`).
+
+| Diagram | Interactive HTML | Source Spec |
+| :--- | :--- | :--- |
+| **System Architecture (HLD)** | [`diagrams/arunachala-hld.html`](diagrams/arunachala-hld.html) | [`arunachala-hld.architecture.json`](diagrams/arunachala-hld.architecture.json) |
+| **OpenClaw ↔ ClickUp Wiring** | [`diagrams/openclaw-clickup-wiring.html`](diagrams/openclaw-clickup-wiring.html) | [`openclaw-clickup-wiring.sequence.json`](diagrams/openclaw-clickup-wiring.sequence.json) |
+| **Team & Agent Org Chart** | [`diagrams/arunachala-org-chart.html`](diagrams/arunachala-org-chart.html) | [`arunachala-org-chart.tree.json`](diagrams/arunachala-org-chart.tree.json) |
+| **Supabase Team Schema (ERD)** | [`diagrams/arunachala-supabase.html`](diagrams/arunachala-supabase.html) | [`arunachala-supabase.erd.json`](diagrams/arunachala-supabase.erd.json) |
+| **Approvals & Online Eval Gate** | [`diagrams/approvals-eval-gate.html`](diagrams/approvals-eval-gate.html) | [`approvals-eval-gate.workflow.json`](diagrams/approvals-eval-gate.workflow.json) |
+
+### System Architecture Preview
+[![Arunachala High-Level Architecture](diagrams/arunachala-hld.svg)](diagrams/arunachala-hld.html)
+
+### OpenClaw ↔ ClickUp Wiring Preview
+[![OpenClaw ClickUp Wiring](diagrams/openclaw-clickup-wiring.svg)](diagrams/openclaw-clickup-wiring.html)
+
+### Team & Agent Org Chart Preview
+[![Arunachala Team and Agent Org Chart](diagrams/arunachala-org-chart.svg)](diagrams/arunachala-org-chart.html)
+
+### Supabase Team Schema Preview
+[![Arunachala Supabase Schema ERD](diagrams/arunachala-supabase.svg)](diagrams/arunachala-supabase.html)
+
+### Approvals & Online Eval Gate Preview
+[![Approvals and Online Eval Gate Workflow](diagrams/approvals-eval-gate.svg)](diagrams/approvals-eval-gate.html)

@@ -1,0 +1,183 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Approval Levels & Online Eval Gate Workflow",
+    "locale": "en",
+    "output": "docs/diagrams/approvals-eval-gate.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/tnmurthy/fuzzy-octo-eureka",
+      "provider": "github",
+      "revision": "7acd41cbd635d3d8946afa8930ed549883aae3c1"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "lanes": [
+    { "id": "dispatch", "label": "Dispatch & Agent" },
+    { "id": "approvals", "label": "Approval Broker" },
+    { "id": "eval", "label": "Eval & Trace Gate" },
+    { "id": "exceptions", "label": "Deny / Hold Path", "variant": "exception" }
+  ],
+  "mainPath": [
+    "start",
+    "level_check",
+    "exec",
+    "eval_score",
+    "gate_check",
+    "open_pr"
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "lane": "dispatch",
+      "type": "external",
+      "label": "Dispatch Request",
+      "sublabel": "review|ask|edits|auto",
+      "detail": "Incoming run from /api/agents/run, followup, or /api/dispatch/run. Follow-ups are capped to their parent run's level via effectiveLevel.",
+      "sources": [
+        { "path": "docs/APPROVALS.md", "line": 23 }
+      ]
+    },
+    {
+      "id": "level_check",
+      "lane": "approvals",
+      "type": "security",
+      "label": "Permission Check",
+      "sublabel": "git push & gh denied",
+      "detail": "Checks approval level and logs/always-allow.json (exact match, max 200 per repo). git push and gh are always denied.",
+      "sources": [
+        { "path": "docs/APPROVALS.md", "line": 17 }
+      ]
+    },
+    {
+      "id": "approval_card",
+      "lane": "approvals",
+      "type": "security",
+      "label": "Approval Card",
+      "sublabel": "/agents · 10 m timeout",
+      "detail": "approval-mcp.js files a scoped request with the run's token. Admins click Allow once, Always allow exact action, or Deny.",
+      "sources": [
+        { "path": "approvals.js", "line": 51 }
+      ]
+    },
+    {
+      "id": "exec",
+      "lane": "dispatch",
+      "type": "backend",
+      "label": "Agent Worktree Run",
+      "sublabel": "agent-dispatch.sh",
+      "detail": "Runs in isolated worktree; writes start/end entries to runs.jsonl. Waiting approval holds its concurrency slot.",
+      "sources": [
+        { "path": "orchestration/agent-dispatch.sh", "line": 28 }
+      ]
+    },
+    {
+      "id": "eval_score",
+      "lane": "eval",
+      "type": "backend",
+      "label": "Shadow Eval Score",
+      "sublabel": "grader + trajectory",
+      "detail": "After END line, eval-gate.js scores eval_score, trajectory_ok, and trajectory_flags in the worktree (hidden grader copied after run).",
+      "sources": [
+        { "path": "orchestration/eval-gate.js", "line": 171 }
+      ]
+    },
+    {
+      "id": "trace_store",
+      "lane": "eval",
+      "type": "database",
+      "label": "Trace & Cost Ledger",
+      "sublabel": "runs.jsonl · .eval.json",
+      "detail": "Unified trace_id links dispatch, run, eval score, claude/hermes usage, and /api/costs efficiencyByTrace().",
+      "sources": [
+        { "path": "docs/ONLINE_EVAL_GATE.md", "line": 68 }
+      ]
+    },
+    {
+      "id": "gate_check",
+      "lane": "eval",
+      "type": "security",
+      "label": "gateDecision()",
+      "sublabel": "shadow|flag|approval|block",
+      "detail": "review tier is shadow-only. edit/auto tiers enforce minEvalScore according to POLLER_EVAL_GATE_MODE.",
+      "sources": [
+        { "path": "orchestration/eval-gate.js", "line": 171 }
+      ]
+    },
+    {
+      "id": "open_pr",
+      "lane": "dispatch",
+      "type": "backend",
+      "label": "Push & Open PR",
+      "sublabel": "Poller owns git push",
+      "detail": "IssuePoller or ClickUpPoller pushes the branch and opens the PR with review verdict & eval score.",
+      "sources": [
+        { "path": "orchestration/issue-poller.js", "line": 48 }
+      ]
+    },
+    {
+      "id": "denied",
+      "lane": "exceptions",
+      "type": "security",
+      "label": "Action Denied",
+      "sublabel": "fail-closed · continues",
+      "detail": "No token, dashboard restart, error, or 10 m timeout fails closed to deny; the agent continues without that action.",
+      "sources": [
+        { "path": "docs/APPROVALS.md", "line": 53 }
+      ]
+    },
+    {
+      "id": "human_hold",
+      "lane": "exceptions",
+      "type": "security",
+      "label": "Hold for Review",
+      "sublabel": "approval card / blocked",
+      "detail": "Below-threshold score holds PR creation and routes to human approval card or keeps the worktree for inspection.",
+      "sources": [
+        { "path": "docs/ONLINE_EVAL_GATE.md", "line": 67 }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "start", "to": "level_check", "label": "check level", "variant": "emphasis" },
+    { "id": "e2", "from": "level_check", "to": "exec", "label": "pre-allowed", "variant": "emphasis" },
+    { "id": "e3", "from": "level_check", "to": "approval_card", "label": "ask admin", "variant": "security" },
+    { "id": "e4", "from": "approval_card", "to": "exec", "label": "allow", "variant": "default" },
+    { "id": "e5", "from": "approval_card", "to": "denied", "label": "deny / timeout", "variant": "security", "role": "error" },
+    { "id": "e6", "from": "exec", "to": "eval_score", "label": "END written", "variant": "emphasis" },
+    { "id": "e7", "from": "eval_score", "to": "trace_store", "label": "trace_id + score", "variant": "dashed" },
+    { "id": "e8", "from": "eval_score", "to": "gate_check", "label": "verdict", "variant": "emphasis" },
+    { "id": "e9", "from": "gate_check", "to": "open_pr", "label": "pass / shadow", "variant": "emphasis" },
+    { "id": "e10", "from": "gate_check", "to": "human_hold", "label": "low score", "variant": "security", "role": "error" },
+    { "id": "e11", "from": "human_hold", "to": "open_pr", "label": "human override", "variant": "dashed", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Fail-Closed Broker",
+      "items": [
+        "Missing token, dashboard restart, error, or 10 min timeout returns deny.",
+        "Always-allow entries match exact command/path/URL per repo (cap: 200; refused when full)."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Level Hierarchy",
+      "items": [
+        "review (read-only) → ask → edits → auto (default). Follow-ups never escalate above parent level.",
+        "git push and gh remain denied at every level; pollers push and open PRs."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tier-Aware Eval Gate",
+      "items": [
+        "review runs are shadow-scored only; edit/auto enforce minEvalScore (default 60).",
+        "Hidden graders are copied in only after the agent finishes."
+      ]
+    }
+  ]
+}
