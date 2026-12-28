@@ -284,9 +284,9 @@
     <!-- View Switcher -->
     <div class="view-switcher-bar">
       <div class="view-switcher">
-        <button class="view-pill active" id="pill-pods" onclick="switchOrgView('pods')">📊 Outcome Pods (Cross-Functional)</button>
-        <button class="view-pill" id="pill-hierarchy" onclick="switchOrgView('hierarchy')">🏛️ 5-Tier Functional Hierarchy</button>
-        <button class="view-pill" id="pill-archify" onclick="switchOrgView('archify')">🗂️ Archify Org Tree</button>
+        <button class="view-pill active" id="pill-archify" onclick="switchOrgView('archify')">🗂️ Org Chart (Archify)</button>
+        <button class="view-pill" id="pill-pods" onclick="switchOrgView('pods')">📊 Live Outcome Pods</button>
+        <button class="view-pill" id="pill-hierarchy" onclick="switchOrgView('hierarchy')">🏛️ 5-Tier Live Hierarchy</button>
       </div>
       <div style="font-size:0.75rem; color:#94a3b8; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
         <span class="decision-badge autonomous">🟢 Autonomous (Agent-Led)</span>
@@ -296,7 +296,7 @@
     </div>
 
     <!-- ==================== VIEW 1: BAIN OUTCOME PODS ==================== -->
-    <div id="view-pods" class="pods-container">
+    <div id="view-pods" class="pods-container" style="display: none;">
       <!-- Pod 1: Deal Flow & Client Solutions -->
       <section class="pod-card deals" id="pod-deals">
         <div class="pod-head">
@@ -398,24 +398,24 @@
     </div>
 
     <!-- ==================== VIEW 3: ARCHIFY ORG TREE ==================== -->
-    <div id="view-archify" style="display: none; margin-bottom: 24px;">
+    <div id="view-archify" style="display: block; margin-bottom: 24px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div class="muted">
-          Source-pinned <code>archify.si</code> reporting &amp; delegation tree (structure only — live status stays in Outcome Pods &amp; 5-Tier Hierarchy).
+          Source-pinned <code>archify.si</code> reporting &amp; delegation tree (structure only — switch to <strong>Live Outcome Pods</strong> or <strong>5-Tier Live Hierarchy</strong> for runtime telemetry &amp; Quick Dispatch).
         </div>
         <a href="/docs/diagrams/arunachala-org-chart.html" target="_blank" rel="noopener" style="color:var(--status-blue); font-size:0.8rem; text-decoration:none;">Open Fullscreen ↗</a>
       </div>
       <iframe
         id="archify-org-frame"
+        src="/docs/diagrams/arunachala-org-chart.html"
         data-src="/docs/diagrams/arunachala-org-chart.html"
         title="Arunachala Team and Agent Operating Hierarchy"
-        loading="lazy"
-        style="width:100%; height:640px; border:1px solid var(--border-color); border-radius:12px; background:#090d16;"
+        style="width:100%; height:680px; border:1px solid var(--border-color); border-radius:12px; background:#090d16;"
       ></iframe>
     </div>
 
     <!-- ==================== INTERACTIVE DETAIL DRAWER ==================== -->
-    <section class="detail" aria-live="polite">
+    <section class="detail" aria-live="polite" style="display: none;">
       <div class="detail-header-row">
         <h2 id="detail-title">Select a persona or executor</h2>
         <span id="detail-badge" class="decision-badge autonomous">🟢 Autonomous</span>
@@ -440,7 +440,7 @@
   <script>
     const REFRESH_MS = 30000;
     let currentSelectedNodeId = 'operator';
-    let currentOrgView = 'pods';
+    let currentOrgView = 'archify';
 
     const GOV = [
       { id: 'paperclip', icon: '🖇️', title: 'Paperclip (PMO)', mode: 'Workforce, budget limits & ReBAC', tier: 'autonomous' },
@@ -467,11 +467,13 @@
     ];
     const details = {};
 
-    function switchOrgView(view) {
-      currentOrgView = view;
-      const isPods = view === 'pods';
-      const isHierarchy = view === 'hierarchy';
-      const isArchify = view === 'archify';
+    function switchOrgView(view, updateHash = true) {
+      const valid = view === 'pods' || view === 'hierarchy' || view === 'archify';
+      const target = valid ? view : 'archify';
+      currentOrgView = target;
+      const isPods = target === 'pods';
+      const isHierarchy = target === 'hierarchy';
+      const isArchify = target === 'archify';
       document.getElementById('view-pods').style.display = isPods ? 'grid' : 'none';
       document.getElementById('view-hierarchy').style.display = isHierarchy ? 'block' : 'none';
       const archifyEl = document.getElementById('view-archify');
@@ -482,10 +484,15 @@
           if (frame && !frame.getAttribute('src')) frame.setAttribute('src', frame.getAttribute('data-src'));
         }
       }
+      const detailEl = document.querySelector('section.detail');
+      if (detailEl) detailEl.style.display = isArchify ? 'none' : 'block';
       document.getElementById('pill-pods').classList.toggle('active', isPods);
       document.getElementById('pill-hierarchy').classList.toggle('active', isHierarchy);
       const pillArchify = document.getElementById('pill-archify');
       if (pillArchify) pillArchify.classList.toggle('active', isArchify);
+      if (updateHash && location.hash !== `#${target}`) {
+        history.replaceState(null, '', `#${target}`);
+      }
     }
 
     function el(tag, cls, text) {
@@ -1028,6 +1035,13 @@
       }
     }
 
+    function syncOrgHash() {
+      const h = (location.hash || '').replace(/^#/, '');
+      switchOrgView(h || 'archify', false);
+    }
+
+    window.addEventListener('hashchange', syncOrgHash);
+    syncOrgHash();
     load();
     setInterval(load, REFRESH_MS);
   </script>
