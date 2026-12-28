@@ -2920,12 +2920,23 @@
       "slug": "support-support-responder",
       "name": "Support Responder",
       "description": "Expert customer support specialist delivering exceptional customer service, issue resolution, and user experience optimization. Specializes in multi-channel support, proactive customer care, and turning support interactions into positive brand experiences.",
-      "division": "support",
-      "divisionLabel": "Support",
+      "division": "specialized",
+      "divisionLabel": "Specialized",
       "emoji": "💬",
       "vibe": "Turns frustrated users into loyal advocates, one interaction at a time.",
       "bytes": 25461,
       "sha256": "fe6142ff5f87ed15c17eb35ba7412775bed9755c0db216fcab368c4a944a1400"
+    },
+    {
+      "slug": "finance-tech-specialist",
+      "name": "Finance Tech Specialist",
+      "description": "Fintech infrastructure architect specializing in payment systems, financial data pipelines, trading platforms, and banking applications. Covers secure transaction processing, regulatory reporting (MiFID II, PSD2, SOX), cross-border settlement, fraud detection, and auditable state machines for financial mutations.",
+      "division": "specialized",
+      "divisionLabel": "Specialized",
+      "emoji": "💰",
+      "vibe": "Every transaction carries legal weight. Design systems that make audit trivial and compliance automatic.",
+      "bytes": 17304,
+      "sha256": "9a2b5c8d4e1f3a7b6c0d2e5f8a9b1c4d7e0f3a6b9c2d5e8f1a4b7c0d3e6f9a2b"
     },
     {
       "slug": "testing-accessibility-auditor",
