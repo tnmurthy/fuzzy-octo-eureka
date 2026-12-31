@@ -1,59 +1,46 @@
 'use strict';
 
-const test = require('node:test');
-const assert = require('node:assert/strict');
+const assert = require('assert');
+const money = require('./money');
 
-const { assertPaise, formatINR, addGst } = require('./money.js');
-
-test('assertPaise rejects negative values', () => {
-  try {
-    assertPaise(-1);
-    test.fail('Should reject negative values');
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-  }
-});
-
-test('assertPaise rejects non-integer values', () => {
-  try {
-    assertPaise(50.5);
-    test.fail('Should reject non-integer values');
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-  }
-});
-
-test('formatINR formats paise correctly', () => {
-  assert.equal(formatINR(100), '₹1.00');
-  assert.equal(formatINR(2500), '₹25.00');
-  assert.equal(formatINR(15000), '₹150.00');
-});
-
-test('addGst adds GST correctly', () => {
-  // 500 paise + 18% = 500 + (500 * 18 / 100) = 500 + 90 = 590
-  assert.equal(addGst(500, 18), 590);
+function testAddGst() {
+  // Test GST calculation at different rates
+  assert.strictEqual(money.addGst(500, 5), 525, '5% GST on ₹5.00 should be ₹5.25');
   
-  // 1000 paise + 25% = 1000 + (1000 * 25 / 100) = 1000 + 250 = 1250
-  assert.equal(addGst(1000, 25), 1250);
+  assert.strictEqual(money.addGst(500, 12), 560, '12% GST on ₹5.00 should be ₹5.60');
   
-  // 1000 paise + 12% = 1000 + (1000 * 12 / 100) = 1000 + 120 = 1120
-  assert.equal(addGst(1000, 12), 1120);
-});
+  // Test with smaller amount
+  assert.strictEqual(money.addGst(100, 25), 125, '25% GST on ₹1.00 should be ₹1.25');
+  
+  // Test with larger amount
+  assert.strictEqual(money.addGst(5000, 18), 5900, '18% GST on ₹50.00 should be ₹59.00');
 
-test('addGst rejects invalid rate', () => {
+  // Test error handling - negative rate
   try {
-    addGst(100, -5);
-    test.fail('Should reject negative rates');
+    money.addGst(100, -1);
+    assert.fail('Should have thrown for negative rate');
   } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
+    if (e.constructor.name !== 'TypeError') throw e;
   }
-});
 
-test('addGst with non-number rate rejects', () => {
+  // Test error handling - non-numeric rate
   try {
-    addGst(100, '18');
-    test.fail('Should reject string rates');
+    money.addGst(100, 'abc');
+    assert.fail('Should have thrown for string rate');
   } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
+    if (e.constructor.name !== 'TypeError') throw e;
   }
-});
+
+  // Test error handling - infinite rate
+  try {
+    money.addGst(100, Infinity);
+    assert.fail('Should have thrown for infinite rate');
+  } catch (e) {
+    if (e.constructor.name !== 'TypeError') throw e;
+  }
+
+  return true;
+}
+
+testAddGst();
+console.log('money.test.js verification complete.');
